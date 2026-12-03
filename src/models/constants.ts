@@ -9,3 +9,10 @@ export type CommentStatus = (typeof COMMENT_STATUSES)[number];
 
 export const REPLY_STATUSES = ["draft", "approved", "edited", "rejected"] as const;
 export type ReplyStatus = (typeof REPLY_STATUSES)[number];
+
+export const PROVIDER_IDS = ["gemini", "groq", "openai", "fake"] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
+
+// "none" is the fake provider, which needs no key.
+export const KEY_SOURCES = ["server", "visitor", "none"] as const;
+export type KeySource = (typeof KEY_SOURCES)[number];

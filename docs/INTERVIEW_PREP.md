@@ -70,4 +70,58 @@ Next 16 turns on Cache Components by default. Anything uncached, like a database
 
 ---
 
+## AI and LLM providers
+
+### You were asked for OpenAI experience. Why does this run on Gemini?
+
+**Short answer**
+"The code is written against the OpenAI API. I used the `openai` SDK with Chat Completions and structured output. Gemini and Groq expose the same API, so during the build I pointed it at Gemini's free tier to keep costs at zero. Switching to OpenAI is three environment variables, no code change."
+
+**Follow-up: why Chat Completions and not the newer Responses API?**
+"Responses is OpenAI-only. Gemini and Groq implement Chat Completions. Portability was worth more to me than Responses-only features for a single structured call. If I needed OpenAI's built-in tools or stateful conversations, I'd switch and add a small adapter per provider."
+
+**Follow-up: different providers, different quality?**
+"Yes. Every response is validated with zod no matter what the provider promises. Before switching providers in production, I'd run a small labeled eval set and compare accuracy and latency."
+
+### How do you handle users' API keys with no login?
+
+**Short answer**
+"Without accounts, anything in the database is shared by every visitor. So a visitor's key lives only in their own browser, in an httpOnly cookie encrypted with AES-256-GCM. It never touches MongoDB, never gets logged and never goes back to the browser. The settings page only shows the last 4 characters."
+
+**Follow-up: what about the server's own key on a public URL?**
+"A daily cap on calls made with the server key, counted in MongoDB. Otherwise anyone could burn the free quota in a few minutes."
+
+**Honest limit**
+"The key still passes through my server, because my server calls the provider. With real accounts I'd store per-user keys in a secret manager with audit logs."
+
+### Why one call for label and reply?
+
+**Short answer**
+"Half the calls and half the latency. Structured output with an enum guarantees the label is always one of four values. The tradeoff is I can't use a cheaper model just for labeling. At high spam volume I'd split it: a cheap classifier first, and only draft for comments worth answering."
+
+### How do you stop prompt injection in comments?
+
+**Short answer**
+"A comment is untrusted input. It goes into the prompt marked as data, and the system prompt says never to follow instructions inside it. The output is forced into a schema, so the model can't do anything except return a label and a reply. And nothing is posted without a human approving it. At scale I'd add an output filter, for example no links except ours and no prices the brand didn't set."
+
+---
+
+### How did you check the AI's quality? Did it hallucinate?
+
+**Short answer**
+"I wrote the 32 seed comments myself, so I knew the label I intended for each. First run: 28 of 32 labels matched. All 4 misses were purchase intent phrased as a question. I also read the drafts, and the model was inventing facts: noise levels, a kettle brand, shipping to Canada, gift wrapping. I tightened the prompt with purchase examples and a strict 'no facts you were not given' rule. Second run: every Groq label matched, but 6 of 25 drafts still invented something, including one refund promise the brand voice forbids."
+
+**What I learned**
+"A prompt fixes classification well, but it can't stop a model from filling gaps when it has no facts. The real fix is grounding: give it the brand's actual product and policy facts, and add an automatic check that flags refund, discount and shipping claims. Until then, human approval is the safety net. That's why nothing posts automatically."
+
+**Follow-up: how would you do this at scale?**
+"Keep a labeled eval set, run it on every prompt or model change, and track label accuracy plus a 'risky claim' rate. Don't ship a prompt change without the numbers."
+
+### What did you learn about free LLM tiers?
+
+**Short answer**
+"Groq's free tier limits tokens per minute, not just requests. Each call was about 800 tokens, so 8000 tokens a minute means about 8 calls a minute. My first run hit 429s, and the SDK's automatic retries inflated latency to 12 seconds on some calls. I added pacing to the batch script. At real volume this is a queue with workers and a paid tier."
+
+---
+
 <!-- New sections get added as we build: Mongoose, data model, AI labeling and structured output, brand voice, human-in-the-loop, SSE vs WebSockets, link tracking, YouTube API, testing, observability, Docker and Cloud Run, what breaks at 10x. -->

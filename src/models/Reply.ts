@@ -1,20 +1,29 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
-import { REPLY_STATUSES } from "./constants";
+import { KEY_SOURCES, PROVIDER_IDS, REPLY_STATUSES } from "./constants";
 
+// One reply per comment. Regenerating overwrites the draft.
 const replySchema = new Schema(
   {
     commentId: { type: Schema.Types.ObjectId, ref: "Comment", required: true },
-    draftText: { type: String, required: true },
+    // Null when the model suggests not replying (spam).
+    draftText: { type: String, default: null },
+    // Why the model picked this label. Shown to the reviewer.
+    reason: { type: String, default: "" },
     // What the human approved or edited. Null until reviewed.
     finalText: { type: String, default: null },
     status: { type: String, enum: REPLY_STATUSES, default: "draft", required: true },
+    provider: { type: String, enum: PROVIDER_IDS, required: true },
     model: { type: String, required: true },
+    // Whose key paid for the call. Never the key itself.
+    keySource: { type: String, enum: KEY_SOURCES, required: true },
     latencyMs: { type: Number, required: true },
+    inputTokens: { type: Number, default: null },
+    outputTokens: { type: Number, default: null },
   },
   { timestamps: true },
 );
 
-replySchema.index({ commentId: 1 });
+replySchema.index({ commentId: 1 }, { unique: true });
 
 export type ReplyDoc = InferSchemaType<typeof replySchema>;
 export const Reply: Model<ReplyDoc> = models.Reply ?? model("Reply", replySchema);

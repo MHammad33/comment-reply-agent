@@ -1,11 +1,19 @@
 import { config } from "dotenv";
-config({ path: ".env.local" });
+config({ path: ".env.local", quiet: true });
 
 import mongoose from "mongoose";
 import { connectDb } from "../src/lib/db";
-import { Comment, Post } from "../src/models";
+import { Brand, Comment, Post, Reply } from "../src/models";
 
-const BRAND = "Brewline";
+const BRAND = {
+  name: "Brewline",
+  voice:
+    "Warm, short, coffee-nerd friendly. Plain English, no hype, max 2 sentences. " +
+    "Apologize once for complaints and offer a fix. " +
+    "Never promise refunds or discounts that are not in the post.",
+  signOff: "- Brewline team",
+  productUrl: "https://example.com/brewline/shop",
+};
 
 const posts = [
   {
@@ -68,12 +76,20 @@ const comments: [number, string, string][] = [
 async function main() {
   await connectDb();
 
+  // Resets the brand voice to the starter text.
+  const brand = await Brand.findOneAndUpdate({ name: BRAND.name }, BRAND, {
+    upsert: true,
+    returnDocument: "after",
+  });
+
   // Only remove fake data, so real YouTube imports (Day 4) survive a re-seed.
+  const fakeCommentIds = await Comment.find({ platform: "fake" }).distinct("_id");
+  await Reply.deleteMany({ commentId: { $in: fakeCommentIds } });
   const removedComments = await Comment.deleteMany({ platform: "fake" });
   const removedPosts = await Post.deleteMany({ platform: "fake" });
 
   const insertedPosts = await Post.insertMany(
-    posts.map((p) => ({ ...p, brand: BRAND, platform: "fake" })),
+    posts.map((p) => ({ ...p, brandId: brand._id, platform: "fake" })),
   );
 
   const now = Date.now();
@@ -91,7 +107,7 @@ async function main() {
 
   console.log(
     `Removed ${removedPosts.deletedCount} posts and ${removedComments.deletedCount} comments. ` +
-      `Inserted ${insertedPosts.length} posts and ${insertedComments.length} comments for ${BRAND}.`,
+      `Inserted ${insertedPosts.length} posts and ${insertedComments.length} comments for ${BRAND.name}.`,
   );
 }
 
