@@ -1,4 +1,5 @@
 import { LOOKBACK_MS, changesSince, startCursor } from "@/lib/feed";
+import { errInfo, logger } from "@/lib/log";
 
 // Server-Sent Events: tells open review pages which comments changed.
 // Polls MongoDB instead of using change streams, so it works on a single-node
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
         }
       } catch (err) {
         if (!signal.aborted) {
-          console.error("Comment stream failed", err);
+          logger.error({ event: "stream.error", err: errInfo(err) }, "Comment stream failed");
           // Not "error": that name would clash with EventSource's own error event.
           send(`event: server-error\ndata: ${JSON.stringify({ error: "Could not read updates" })}\n\n`);
         }

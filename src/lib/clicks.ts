@@ -1,6 +1,7 @@
 import { connectDb } from "@/lib/db";
 import { isHttpUrl } from "@/lib/brand";
 import { Click, Comment, Link, Post, type Label } from "@/models";
+import { errInfo, logger } from "@/lib/log";
 
 // Link preview fetchers, crawlers and scripts. They open a link when someone
 // pastes it, not when a person clicks it. Empty user agents count as bots too.
@@ -60,8 +61,11 @@ export async function recordClick(slug: string, userAgent: string | null): Promi
       isBot: isBotUserAgent(userAgent),
     });
   } catch (err) {
-    console.error(`Could not record click for /r/${slug}`, err);
+    logger.error({ event: "click.error", slug, err: errInfo(err) }, "Could not record click");
+    return link.targetUrl;
   }
+  // No user agent or IP in logs: the click document has what the dashboard needs.
+  logger.info({ event: "click", slug, isBot: isBotUserAgent(userAgent) }, "Tracked link clicked");
   return link.targetUrl;
 }
 

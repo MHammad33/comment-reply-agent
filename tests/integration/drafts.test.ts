@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import { approveReply, editReply, processComment, rejectReply } from "@/lib/drafts";
+import { resolveLlmConfig } from "@/lib/ai/config";
+import { Brand, Comment, Link, Reply } from "@/models";
+import { draftedComment, seedBrandAndPost, setupTestDb } from "./db";
+
+setupTestDb();
+
+const SHORT = /http:\/\/localhost:3000\/r\/[A-Za-z0-9]{8}/g;
+
+describe("processComment (fake provider)", () => {
+  it("labels the comment and creates one reply, regenerating in place", async () => {
+    const { post } = await seedBrandAndPost();
+    const c = await Comment.create({
+      postId: post._id, platform: "fake", externalId: "x1", authorName: "a", text: "Take my money!", publishedAt: new Date(),
+    });
+    const config = resolveLlmConfig(null);
+
+    const first = await processComment(String(c._id), config);
+    expect(first.label).toBe("wants_to_buy");
+    await processComment(String(c._id), config);
+
+    expect(await Reply.countDocuments({ commentId: c._id })).toBe(1);
+    expect(await Comment.findById(c._id).lean()).toMatchObject({ status: "drafted", label: "wants_to_buy", lastError: null });
+  });
+
+  it("refuses to redraft a decided comment (409)", async () => {
+    const { post } = await seedBrandAndPost();
+    const { commentId, replyId } = await draftedComment(post._id);
+    await rejectReply(replyId);
+    await expect(processComment(commentId, resolveLlmConfig(null))).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe("approve, edit, reject", () => {
+  it("approve swaps {{link}} for one tracked link", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId, commentId } = await draftedComment(post._id);
+
+    const r = await approveReply(replyId);
+    expect(r.status).toBe("approved");
+    expect(r.finalText).toMatch(SHORT);
+    expect(r.finalText).not.toContain("{{link}}");
+
+    const links = await Link.find().lean();
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({ targetUrl: "https://example.com/shop", label: "wants_to_buy" });
+    expect(String(links[0].postId)).toBe(String(post._id));
+    expect(r.finalText).toContain(`/r/${links[0].slug}`);
+    expect((await Comment.findById(commentId).lean())?.status).toBe("approved");
+  });
+
+  it("approving twice gives 409 and still one link", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId } = await draftedComment(post._id);
+    await approveReply(replyId);
+    await expect(approveReply(replyId)).rejects.toMatchObject({ status: 409 });
+    expect(await Link.countDocuments()).toBe(1);
+  });
+
+  it("two parallel approvals: one wins, one 409, one link", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId } = await draftedComment(post._id);
+    const results = await Promise.allSettled([approveReply(replyId), approveReply(replyId)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(rejected.reason).toMatchObject({ status: 409 });
+    expect(await Link.countDocuments()).toBe(1);
+  });
+
+  it("edit with two placeholders uses the same link twice", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId } = await draftedComment(post._id);
+    const r = await editReply(replyId, "Here: {{link}} (again: {{link}})");
+    const urls = r.finalText!.match(SHORT)!;
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toBe(urls[1]);
+    expect(r.status).toBe("edited");
+    expect(await Link.countDocuments()).toBe(1);
+  });
+
+  it("creates no link when the text has no placeholder", async () => {
+    const { post } = await seedBrandAndPost();
+    const a = await draftedComment(post._id, { label: "question", draftText: "Thanks, we will confirm soon." });
+    const b = await draftedComment(post._id);
+    await approveReply(a.replyId);
+    await editReply(b.replyId, "Our team will DM you the link.");
+    expect(await Link.countDocuments()).toBe(0);
+  });
+
+  it("refuses a link when no product URL is set, and leaves the reply in draft", async () => {
+    const { post } = await seedBrandAndPost({ productUrl: "" });
+    const { replyId } = await draftedComment(post._id);
+    await expect(approveReply(replyId)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/product URL/) });
+    expect(await Link.countDocuments()).toBe(0);
+    expect((await Reply.findById(replyId).lean())?.status).toBe("draft");
+  });
+
+  it("uses the product URL at approval time for later links only", async () => {
+    const { brand, post } = await seedBrandAndPost();
+    const a = await draftedComment(post._id);
+    const b = await draftedComment(post._id);
+    await approveReply(a.replyId);
+    await Brand.updateOne({ _id: brand._id }, { productUrl: "https://example.com/new-shop" });
+    await approveReply(b.replyId);
+    const targets = (await Link.find().sort({ createdAt: 1 }).lean()).map((l) => l.targetUrl);
+    expect(targets).toEqual(["https://example.com/shop", "https://example.com/new-shop"]);
+  });
+
+  it("checks length after the link swap, before creating the link", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId } = await draftedComment(post._id);
+    await expect(editReply(replyId, `${"a".repeat(980)} {{link}}`)).rejects.toMatchObject({ status: 400 });
+    expect(await Link.countDocuments()).toBe(0);
+  });
+
+  it("rejects empty and over-long edits", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId } = await draftedComment(post._id);
+    await expect(editReply(replyId, "   ")).rejects.toMatchObject({ status: 400 });
+    await expect(editReply(replyId, "a".repeat(1001))).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("reject stores no final text and blocks later approval", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId, commentId } = await draftedComment(post._id);
+    expect(await rejectReply(replyId)).toMatchObject({ status: "rejected", finalText: null });
+    await expect(approveReply(replyId)).rejects.toMatchObject({ status: 409 });
+    expect((await Comment.findById(commentId).lean())?.status).toBe("rejected");
+  });
+
+  it("cannot approve a spam reply with no suggested text", async () => {
+    const { post } = await seedBrandAndPost();
+    const { replyId } = await draftedComment(post._id, { label: "spam", draftText: null });
+    await expect(approveReply(replyId)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("returns 404 for unknown and malformed ids", async () => {
+    await seedBrandAndPost();
+    await expect(approveReply("6b115f4661ca9790941d0000")).rejects.toMatchObject({ status: 404 });
+    await expect(approveReply("nope")).rejects.toMatchObject({ status: 404 });
+  });
+});

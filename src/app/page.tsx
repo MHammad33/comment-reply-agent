@@ -6,6 +6,7 @@ import { ReviewItem } from "./ReviewItem";
 import { LiveUpdates } from "./LiveUpdates";
 import { AddCommentForm } from "./AddCommentForm";
 import { Nav } from "./Nav";
+import { errInfo, logger } from "@/lib/log";
 
 export default function Home() {
   return (
@@ -34,7 +35,7 @@ async function CommentList() {
   try {
     [comments, posts] = await Promise.all([listComments(), listPostOptions()]);
   } catch (err) {
-    console.error("Failed to load comments", err);
+    logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
       <p className="mt-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
         Could not load comments. Is MongoDB running? Check MONGODB_URI in .env.local.

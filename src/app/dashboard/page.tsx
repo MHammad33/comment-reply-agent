@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getClickStats, type ClickStats } from "@/lib/clicks";
 import { Nav } from "../Nav";
+import { errInfo, logger } from "@/lib/log";
 
 export default function DashboardPage() {
   return (
@@ -25,7 +26,7 @@ async function Stats() {
   try {
     stats = await getClickStats();
   } catch (err) {
-    console.error("Failed to load click stats", err);
+    logger.error({ event: "page.error", page: "/dashboard", err: errInfo(err) }, "Failed to load click stats");
     return (
       <p className="mt-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
         Could not load clicks. Is MongoDB running?

@@ -5,6 +5,7 @@ import { triageComment } from "@/lib/ai/llm";
 import { fillLinkPlaceholder, lengthWithLinks } from "@/lib/links";
 import type { LlmConfig } from "@/lib/ai/config";
 import { Brand, Comment, Post, Reply, type Label, type ReplyStatus } from "@/models";
+import { errInfo, logger } from "@/lib/log";
 
 export type ReplySummary = {
   id: string;
@@ -50,6 +51,7 @@ export async function processComment(commentId: string, config: LlmConfig): Prom
     comment.lastError = err instanceof Error ? err.message : String(err);
     comment.attempts = (comment.attempts ?? 0) + 1;
     await comment.save();
+    logger.warn({ event: "draft.failed", commentId, attempts: comment.attempts, err: errInfo(err) }, "Drafting failed");
     throw err;
   }
 
