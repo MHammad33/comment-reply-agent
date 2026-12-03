@@ -104,3 +104,69 @@ All real runs: Groq, model `openai/gpt-oss-20b`, server key.
 - Daily cap set to 2 with 5 parallel calls: 2 allowed, 3 rejected with 429.
 - Gemini and OpenAI: not tested (no keys). Two calls went to Gemini with a fake key to check the error path: clean 400, key not echoed.
 - Automated tests: 0 (Vitest is Day 4). Typecheck, lint, build: pass.
+
+## Day 3: Thu Dec 3, 2026. Live feed, new comments, tracked links, click dashboard
+
+Issue: #7. Branch: `feat/7-day3-live-links`. Design: `docs/day-3-live-links/design.md`.
+
+**Done when: a new comment appears without refresh, and clicking a tracked link adds a click on the dashboard.** Met. A comment posted from another tab showed up on the review page in 0.3 to 2.0 s with no page reload. Clicking a short link in an approved reply recorded a click, and the dashboard showed it after a reload.
+
+### What got done
+- Live feed: `GET /api/comments/stream` (SSE). Polls for changed comments every 2 s, resumes from `Last-Event-ID`, heartbeat every 15 s, ends after 4 minutes so the browser reconnects.
+- Review page refreshes itself on changes and shows a Live / Reconnecting dot.
+- `POST /api/comments` plus an "Add a test comment" form. New comments are drafted in the background with `after()`.
+- `npm run simulate -- --count N --every S` adds test comments from a terminal.
+- Tracked links: approving or editing a reply with `{{link}}` creates one short link `/r/<slug>` and puts it in the final text.
+- `/r/<slug>` records a click and redirects with 302. Link preview bots are stored but not counted.
+- `/dashboard`: clicks, links, bot previews, clicks by label, by post, and the 20 newest links.
+- Product URL in Settings, http(s) only. Shared nav on all pages.
+- Re-seeding also removes links and clicks for fake comments.
+
+### Decisions and why
+- SSE that polls MongoDB, not change streams. Local Mongo is a single node, and polling also sees writes from scripts and other instances. See D-009.
+- Links are created on approval, one per reply, with a snapshot of the product URL. See D-010.
+- 302 with `no-store`, so every click reaches the server. Humans only in the counts. See D-011.
+- Base URL comes from `APP_BASE_URL`, not the Host header. Defaults to `http://localhost:3000`.
+
+### Tradeoffs and what I'd change at scale
+- Each open tab makes one indexed query every 2 s. Fine for a demo. At about 100 open tabs, move to one change stream per instance and fan out in memory.
+- Each SSE connection holds a Cloud Run concurrency slot and keeps the instance billed while open.
+- On every change the page reloads its whole comment list from the server. At 10x, send the changed comment and patch it in the browser, with pagination.
+- The bot check is a user-agent list. It does not stop scripted fake clicks.
+- The comment form is open to anyone on a public URL. Drafts are capped, comment inserts are not.
+
+### Problems hit and fixes
+- First timing run: a new comment took 3.3 s to appear, over the 3 s target. The page waited 1 s after each event before refreshing, on top of the 2 s poll. Fix: refresh on the first event right away, then at most once a second. After the fix: 0.3 to 2.0 s.
+- Restarting the dev server makes Next's dev client reload the whole page, so the browser could not show the reconnect catch-up. Tested the resume logic on the stream directly with `curl` and `Last-Event-ID` instead.
+- `curl` and other script user agents count as bots, so clicks from `curl` do not show as human clicks. Human clicks were tested in the browser.
+
+### Measured numbers
+All drafting today used the fake provider (visitor cookie set to fake, and `LLM_PROVIDER=fake` for the script). 0 real LLM calls.
+
+- New comment to visible on the review page, 6 runs from the same browser: 1126, 329, 776, 2039, 1069, 1113 ms (median about 1.1 s, max 2.0 s). Page never reloaded.
+- `npm run simulate -- --count 3 --every 2`: each comment showed as `new` on the page within 2 s of insert.
+- `npm run draft` on those 3: all three turned `drafted` on the page about 1.2 s after the script finished.
+- Resume: a stream opened with an old `Last-Event-ID` replayed the comment written while the server was down. The exact last id did not resend it. A malformed id started from "now".
+- MongoDB stopped mid-stream: the stream sent `server-error` and closed. After MongoDB restarted, new streams worked.
+- Tracked links: 3 created (2 approvals, 1 edit with two `{{link}}`, both replaced by the same URL). 0 links for replies without `{{link}}`. 0 duplicate links per reply. Re-approve: 409.
+- No product URL set: approve with `{{link}}` returned 409 and created no link. `javascript:alert(1)` and `/shop` as product URL: 400.
+- Redirect: 302 to the product URL with `Cache-Control: no-store`. Unknown slug: 404. Malformed slug: 404.
+- Clicks: 2 human (one UI click in the browser, one browser-like user agent), 1 Slackbot stored as bot. Dashboard showed 2 clicks, 3 links, 1 bot preview, split 1 and 1 across the two posts.
+- `POST /api/comments` errors: unknown post 404, bad id 404, empty text 400, author over 80 chars 400, text over 1000 chars 400, bad JSON 400.
+- Automated tests: 0 (Vitest is Day 4). Typecheck, lint, build: pass.
+
+### Review fixes
+An independent review approved Day 3 with six findings. All six fixed:
+- **Feed could miss a late write.** `updatedAt` is stamped by the writer before its write lands, so with several writers an earlier-stamped change could appear after a later one was already sent. Each poll now looks back 5 s and skips changes already sent. Test: wrote A, then B stamped 2 s before A and written 3 s later, while a stream was open. Both arrived, each exactly once.
+- **Bot check undercounted humans.** Broad words ("linkedin", "twitter", "bot") matched in-app browsers and phone names like "Cubot". Now only exact crawler and script tokens. Checked 13 user agents: all 8 bots and all 5 humans (LinkedIn app, X app, Instagram, Cubot phone, desktop Chrome) classified right.
+- **Draft URLs were clickable.** Now only short links on `APP_BASE_URL`, and only in approved or edited replies. Checked in the browser: a draft with two URLs had 0 links, an approved reply with an outside URL had only our short link clickable.
+- **Replay was unbounded.** `Last-Event-ID` is clamped to 10 minutes back and never in the future. A 2020 id replayed 7 comments (the ones changed in the last 10 minutes), not all 46.
+- **Edited replies could pass 1000 characters after the link swap.** Checked before the link is created. 980 characters plus `{{link}}`: 400, and no link created.
+- **Design said `event: error`, code sends `server-error`.** Design and D-009 updated.
+- Live timing after the changes, 5 runs: 1141, 1597, 1476, 1508, 1989 ms. Page never reloaded.
+
+### Not verified
+- The browser catching up by itself after a real disconnect. Covered at the stream level only (see Problems hit).
+- The 4-minute stream end and reconnect. Not waited out.
+- Cloud Run behaviour (timeouts, several instances). Day 5.
+- Background drafting with a real provider. Same code path as the Draft button, which was tested with Groq on Day 2.

@@ -21,6 +21,8 @@ const commentSchema = new Schema(
 
 commentSchema.index({ platform: 1, externalId: 1 }, { unique: true });
 commentSchema.index({ postId: 1, publishedAt: -1 });
+// The live feed polls for comments changed after a cursor.
+commentSchema.index({ updatedAt: 1 });
 
 export type CommentDoc = InferSchemaType<typeof commentSchema>;
 export const Comment: Model<CommentDoc> = models.Comment ?? model("Comment", commentSchema);

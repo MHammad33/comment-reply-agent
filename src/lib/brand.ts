@@ -14,7 +14,22 @@ export type BrandSettings = {
 export const brandUpdateSchema = z.object({
   voice: z.string().trim().min(10).max(2000),
   signOff: z.string().trim().max(100),
+  // Where tracked links redirect. Only http(s), so a link can never become javascript: or similar.
+  productUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || isHttpUrl(v), "must be an absolute http or https URL"),
 });
+
+export function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 // One brand in this project. A multi-brand version would take a brand id.
 export async function getBrand(): Promise<BrandSettings> {

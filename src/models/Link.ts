@@ -14,6 +14,8 @@ const linkSchema = new Schema(
 );
 
 linkSchema.index({ slug: 1 }, { unique: true });
+// At most one tracked link per reply.
+linkSchema.index({ replyId: 1 }, { unique: true });
 
 export type LinkDoc = InferSchemaType<typeof linkSchema>;
 export const Link: Model<LinkDoc> = models.Link ?? model("Link", linkSchema);

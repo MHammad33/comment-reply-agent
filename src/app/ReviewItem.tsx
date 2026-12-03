@@ -15,7 +15,8 @@ async function post(url: string, body?: unknown): Promise<string | null> {
   return data.error ?? `Request failed (${res.status})`;
 }
 
-export function ReviewItem({ comment }: { comment: CommentListItem }) {
+// linkBase is APP_BASE_URL from the server: only our own short links become clickable.
+export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; linkBase: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export function ReviewItem({ comment }: { comment: CommentListItem }) {
               aria-label="Reply text"
             />
           ) : (
-            <p className="mt-1">{shown ?? <em className="text-zinc-500">No reply suggested (spam). Reject to hide it.</em>}</p>
+            <p className="mt-1">{shown ? <ReplyText text={shown} linkBase={linkBase} clickable={reply?.status === "approved" || reply?.status === "edited"} /> : <em className="text-zinc-500">No reply suggested (spam). Reject to hide it.</em>}</p>
           )}
         </div>
       )}
@@ -114,6 +115,36 @@ export function ReviewItem({ comment }: { comment: CommentListItem }) {
       )}
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </li>
+  );
+}
+
+// Draft placeholders show as a chip. In approved replies, our own short links
+// are clickable. Draft text comes from the model, which reads commenter text,
+// so other URLs (or any URL in a draft) stay plain text.
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function ReplyText({ text, linkBase, clickable }: { text: string; linkBase: string; clickable: boolean }) {
+  const parts = new RegExp(`(\\{\\{link\\}\\}|${escapeRe(linkBase)}/r/[A-Za-z0-9]{8}(?![A-Za-z0-9]))`);
+  return (
+    <>
+      {text.split(parts).map((part, i) => {
+        if (part === "{{link}}") {
+          return (
+            <span key={i} className="rounded bg-zinc-500/15 px-1.5 py-0.5 text-xs" title="Becomes a tracked link on approval">
+              [tracked link]
+            </span>
+          );
+        }
+        if (i % 2 === 1 && clickable) {
+          return (
+            <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="underline">
+              {part}
+            </a>
+          );
+        }
+        return <span key={i}>{part}</span>;
+      })}
+    </>
   );
 }
 

@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
+import { isValidObjectId } from "mongoose";
+import { z } from "zod";
 import { connectDb } from "@/lib/db";
+import { notFound } from "@/lib/errors";
 import {
   Comment,
   Post,
@@ -75,4 +79,36 @@ export async function listComments(): Promise<CommentListItem[]> {
         : null,
     };
   });
+}
+
+export const newCommentSchema = z.object({
+  postId: z.string(),
+  authorName: z.string().trim().min(1).max(80),
+  text: z.string().trim().min(1).max(1000),
+});
+export type NewComment = z.infer<typeof newCommentSchema>;
+
+// A test comment on a fake post. Real comments arrive from YouTube on Day 4.
+// Re-seeding removes these, like all platform "fake" data.
+export async function createComment(input: NewComment): Promise<{ id: string }> {
+  if (!isValidObjectId(input.postId)) throw notFound("Post not found");
+  await connectDb();
+  const post = await Post.exists({ _id: input.postId });
+  if (!post) throw notFound("Post not found");
+
+  const comment = await Comment.create({
+    postId: input.postId,
+    platform: "fake",
+    externalId: `sim-${randomUUID()}`,
+    authorName: input.authorName,
+    text: input.text,
+    publishedAt: new Date(),
+  });
+  return { id: String(comment._id) };
+}
+
+export async function listPostOptions(): Promise<{ id: string; title: string }[]> {
+  await connectDb();
+  const posts = await Post.find({}, { title: 1 }).sort({ createdAt: 1 }).lean();
+  return posts.map((p) => ({ id: String(p._id), title: p.title }));
 }

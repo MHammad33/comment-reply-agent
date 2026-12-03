@@ -177,3 +177,66 @@ A `fake` provider behind the same interface. It labels with keyword rules and re
 **Consequences**
 - Gain: the whole flow runs offline, and tests are fast and free.
 - Give up: fake labels say nothing about real quality. Replies record `provider: "fake"`, and real numbers come only from real providers.
+
+---
+
+## D-009: Live feed is SSE that polls MongoDB, not change streams
+
+- Date: 2026-12-03 (Day 3)
+- Status: Accepted
+
+**Context**
+The review page must show new and changed comments without a reload. Writers are the API, `npm run draft`, `npm run simulate`, and later several Cloud Run instances. Local MongoDB is a single node (D-003).
+
+**Decision**
+`GET /api/comments/stream` is a Server-Sent Events route. Every 2 s it queries comments with `updatedAt` from 5 s before a cursor (indexed) and sends the ids it has not sent yet. The 5 s lookback is needed because `updatedAt` is stamped by the writer before the write lands: with several writers, a change stamped earlier can appear after a later one was already sent. The cursor is the SSE event id, so a reconnecting browser resumes from `Last-Event-ID`, clamped to at most 10 minutes back. Errors go out as `event: server-error`, since `error` clashes with `EventSource`'s own event. The server ends each stream after 4 minutes, and the browser reconnects. The page calls `router.refresh()` on events.
+
+**Alternatives**
+- Change streams: need a replica set, so local Docker would need `--replSet` and an init step. Better at scale.
+- In-memory event bus: misses writes from scripts and other instances.
+- WebSockets: two-way, more setup, and nothing goes browser to server here.
+
+**Consequences**
+Works the same locally, on Atlas and across instances. Costs up to 2 s of delay and one small query per open tab every 2 s. A write that lands more than 5 s after its timestamp (or a writer whose clock is more than 5 s behind) can still be missed until the next change to that comment. Each open connection holds a Cloud Run concurrency slot. Revisit past about 100 open tabs: one change stream per instance, fanned out to its connections.
+
+---
+
+## D-010: Tracked links are created when a reply is approved
+
+- Date: 2026-12-03 (Day 3)
+- Status: Accepted
+
+**Context**
+`wants_to_buy` drafts contain `{{link}}`. Clicks must be attributed to the post and label of the reply that carried the link.
+
+**Decision**
+On approve or edit, if the final text has `{{link}}`, create one `Link` (unique per reply) with a random 8-character base62 slug and swap in `APP_BASE_URL/r/<slug>`. The link keeps a snapshot of the brand's product URL. With no product URL set, approval returns 409.
+
+**Alternatives**
+- Create at draft time: rejected and regenerated drafts leave unused links.
+- Sequential or hashed slugs: guessable or long.
+- Read the product URL at click time: links already sent would move when Settings changes.
+- Base URL from the request Host header: spoofable, and scripts have no request.
+
+**Consequences**
+At most one link per reply, no orphans from rejected drafts. Drafts show a `[tracked link]` marker until approval.
+
+---
+
+## D-011: Redirect with 302, count humans only
+
+- Date: 2026-12-03 (Day 3)
+- Status: Accepted
+
+**Context**
+`/r/<slug>` must count each click and send the visitor on. Link previews (Slack, Facebook, WhatsApp) fetch links when they are pasted.
+
+**Decision**
+302 with `Cache-Control: no-store`. Each request stores a click with `isBot` from a list of exact crawler and script tokens such as `Slackbot`, `LinkedInBot`, `Twitterbot` and `curl/` (empty user agent counts as bot). Not broad words like "linkedin" or "bot": in-app browsers on social apps are real people, and those are the clicks that matter here. The dashboard counts only `isBot: false` and shows bot previews separately. A failed click write still redirects. Redirect targets are checked to be http(s).
+
+**Alternatives**
+- 301: browsers cache it, so repeat clicks would never be counted.
+- Drop bot requests: loses the data needed to tune the list.
+
+**Consequences**
+Honest-ish counts for a demo. A user-agent list does not stop scripted fake clicks. At scale: rate limits per link and anomaly checks.
