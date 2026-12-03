@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { handle, llmConfigForRequest, readJson } from "@/lib/http";
 import { createComment, newCommentSchema } from "@/lib/comments";
 import { processComment } from "@/lib/drafts";
+import { errInfo, logger } from "@/lib/log";
 
 // Adds a test comment, then drafts it after the response is sent.
 // The live feed shows it arrive as "new", then turn "drafted".
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
     try {
       config = await llmConfigForRequest();
     } catch (err) {
-      console.warn("Not drafting new comment:", err instanceof Error ? err.message : err);
+      logger.warn({ event: "draft.skipped", commentId: created.id, err: errInfo(err) }, "Not drafting new comment: no LLM config");
     }
     if (config) {
       const llm = config;
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
           await processComment(created.id, llm);
         } catch (err) {
           // processComment already saved the error on the comment.
-          console.warn(`Background draft failed for ${created.id}:`, err instanceof Error ? err.message : err);
+          logger.warn({ event: "draft.failed", commentId: created.id, err: errInfo(err) }, "Background draft failed");
         }
       });
     }

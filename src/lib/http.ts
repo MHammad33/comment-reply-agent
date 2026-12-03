@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import type { z } from "zod";
 import { AppError, badRequest } from "@/lib/errors";
+import { errInfo, logger } from "@/lib/log";
 import {
   VISITOR_COOKIE,
   openVisitorSettings,
@@ -18,7 +19,7 @@ export async function handle(fn: () => Promise<unknown>): Promise<NextResponse> 
     if (err instanceof AppError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    console.error("Unhandled API error", err);
+    logger.error({ event: "api.unhandled", err: errInfo(err) }, "Unhandled API error");
     return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
   }
 }

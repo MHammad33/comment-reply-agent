@@ -7,6 +7,7 @@ import { buildMessages, type TriageInput } from "./prompt";
 import { PROVIDERS } from "./providers";
 import { triageSchema, type Triage } from "./schema";
 import { reserveServerKeyCall } from "./usageCap";
+import { logger } from "@/lib/log";
 
 export type TriageResult = {
   triage: Triage;
@@ -20,7 +21,9 @@ export async function triageComment(config: LlmConfig, input: TriageInput): Prom
   if (config.provider === "fake") {
     const start = performance.now();
     const triage = fakeTriage(input);
-    return { triage, latencyMs: Math.round(performance.now() - start), inputTokens: null, outputTokens: null };
+    const latencyMs = Math.round(performance.now() - start);
+    logger.info({ event: "llm.call", ok: true, ...callInfo(config), latencyMs, label: triage.label }, "LLM call");
+    return { triage, latencyMs, inputTokens: null, outputTokens: null };
   }
 
   if (config.keySource === "server") await reserveServerKeyCall();
@@ -41,7 +44,12 @@ export async function triageComment(config: LlmConfig, input: TriageInput): Prom
       response_format: zodResponseFormat(triageSchema, "comment_triage"),
     });
   } catch (err) {
-    throw badGateway(describeProviderError(config, err));
+    const message = describeProviderError(config, err);
+    logger.warn(
+      { event: "llm.call", ok: false, ...callInfo(config), latencyMs: Math.round(performance.now() - start), error: message },
+      "LLM call failed",
+    );
+    throw badGateway(message);
   }
   const latencyMs = Math.round(performance.now() - start);
 
@@ -51,16 +59,25 @@ export async function triageComment(config: LlmConfig, input: TriageInput): Prom
   // Validate again: not every provider enforces the schema as strictly as OpenAI.
   const parsed = triageSchema.safeParse(message?.parsed);
   if (!parsed.success) {
+    logger.warn({ event: "llm.call", ok: false, ...callInfo(config), latencyMs, error: "schema mismatch" }, "LLM output invalid");
     throw badGateway(`${PROVIDERS[config.provider].name} returned output that does not match the schema.`);
   }
 
-  return {
-    triage: parsed.data,
-    latencyMs,
-    inputTokens: completion.usage?.prompt_tokens ?? null,
-    outputTokens: completion.usage?.completion_tokens ?? null,
-  };
+  const inputTokens = completion.usage?.prompt_tokens ?? null;
+  const outputTokens = completion.usage?.completion_tokens ?? null;
+  logger.info(
+    { event: "llm.call", ok: true, ...callInfo(config), latencyMs, inputTokens, outputTokens, label: parsed.data.label },
+    "LLM call",
+  );
+  return { triage: parsed.data, latencyMs, inputTokens, outputTokens };
 }
+
+// Safe to log: which provider and whose key, never the key itself.
+const callInfo = (config: LlmConfig) => ({
+  provider: config.provider,
+  model: config.model,
+  keySource: config.keySource,
+});
 
 // Provider message with status, never the request (which carries the key).
 function describeProviderError(config: LlmConfig, err: unknown): string {

@@ -170,3 +170,52 @@ An independent review approved Day 3 with six findings. All six fixed:
 - The 4-minute stream end and reconnect. Not waited out.
 - Cloud Run behaviour (timeouts, several instances). Day 5.
 - Background drafting with a real provider. Same code path as the Draft button, which was tested with Groq on Day 2.
+
+## Day 4: Thu Dec 3, 2026. YouTube import, automated tests, structured logs
+
+Issue: #9. Branch: `feat/9-day4-youtube-tests`. Design: `docs/day-4-youtube-tests/design.md`.
+
+**Done when: comments from a real YouTube video are imported, drafted and shown on the review page, and `npm test` passes locally and in GitHub Actions.** Partly met. `npm test` passes locally (118 tests). The YouTube import is built and tested against a stub, but has not run against the real API yet (no `YOUTUBE_API_KEY`). GitHub Actions has not run yet (first run is on this branch's PR). Issue #9 stays open until both are done.
+
+### What got done
+- YouTube client with plain `fetch` and zod. Key sent in the `X-Goog-Api-Key` header, never in the URL. Clear messages for `videoNotFound`, `commentsDisabled`, `quotaExceeded`, bad key. One retry on 5xx, none on 4xx.
+- Mapping: watch, youtu.be, shorts, embed and live URLs or a bare id. Skips the video owner's own comments, empty text and text over 5000 characters. Top-level comments only.
+- `npm run import:youtube -- <url|id> [--max N]`. Insert-only (`$setOnInsert`), one `bulkWrite` per page, stops at the first page with nothing new. Prints inserted, existing, skipped, pages and quota units.
+- Vitest 5: 86 unit tests next to the code, 32 integration tests in `tests/integration` against a real MongoDB 7.
+- Test safety: integration tests refuse any database whose name does not end in `-test`. Any `fetch` to a non-local host fails the test. Tests run with the fake LLM provider and no keys.
+- GitHub Actions (`.github/workflows/ci.yml`): lint, typecheck, test with a `mongo:7` service, build. No secrets.
+- pino logger (`src/lib/log.ts`): one JSON line per event with `severity` and `message` for Cloud Logging. Keys, cookies and auth headers redacted. All 8 `console` calls in server code replaced. New events: `llm.call`, `draft.failed`, `youtube.import`, `youtube.error`, `click`, `stream.error`, `api.unhandled`.
+- `npm run dev:pretty` for readable local logs. `.env.example` lists `YOUTUBE_API_KEY`, `MONGODB_URI_TEST`, `LOG_LEVEL`.
+
+### Decisions and why
+- Import is a script, not a button: a public button would let anyone spend the YouTube quota.
+- Real MongoDB in tests, not mocks or `mongodb-memory-server`: the bugs that matter are index, atomicity and aggregation behaviour. Same `mongo:7` image locally and in CI.
+- Insert-only import: a re-import never resets a human decision or changes approved text.
+- CI now rather than Day 5: tests that only run on one laptop stop being run.
+
+### Tradeoffs and what I'd change at scale
+- Each video or re-import costs at least 1 quota unit (10,000 a day). Polling many videos needs a schedule that only re-imports active ones, or a quota increase.
+- Edited and deleted YouTube comments are not synced after the first import.
+- Integration tests share one database and run one file at a time. At 10x, a database per worker.
+- One `llm.call` line per comment is fine. At 100x, sample success lines and keep all errors.
+
+### Problems hit and fixes
+- Vite reported that `vite-tsconfig-paths` is no longer needed. Switched to Vite's built-in `resolve.tsconfigPaths` and removed the package.
+- A cookie tamper test failed about 1 run in 3: it sometimes replaced a character with the same character. Fixed both tamper tests to flip a real bit in the decoded bytes. Then 3 clean runs in a row.
+- ESLint treated the test helper `useTestDb` as a React hook (`rules-of-hooks`). Renamed to `setupTestDb`.
+- The fake provider returned before the logging code, so local drafts wrote no `llm.call` line. Added it to the fake path.
+- npm 11 held back esbuild's install script. Vitest and tsx run fine without it.
+
+### Measured numbers
+- Tests: 118 passed in 14 files (86 unit, 32 integration). Full run about 26 s locally, most of it module import.
+- Coverage of `src/lib` and route handlers: 78.3% statements, 68.6% branches, 70.7% functions, 79.4% lines. Recorded, not enforced.
+- Guard check: with `MONGODB_URI_TEST` pointing at the dev database, the run stopped with "Refusing to run integration tests". Dev comments before and after: 51 and 51.
+- Network guard: a probe test that called `www.googleapis.com` and swallowed the error still failed with "Network calls attempted".
+- One real Groq draft after the logging change: one `llm.call` line with provider, model, keySource `server`, 1082 ms, 691 input and 398 output tokens. The Groq key was not in the output.
+- Import script without network: missing argument, a Vimeo URL and a missing key each stopped with a one-line message before any API call.
+- Typecheck, lint, build: pass.
+
+### Not verified
+- A real YouTube import (no `YOUTUBE_API_KEY` yet). Includes whether YouTube accepts the key in the `X-Goog-Api-Key` header (Google documents it for Cloud APIs, YouTube's own examples only show `key=`), and whether real responses match the zod schemas built from the docs.
+- GitHub Actions: the workflow has not run yet.
+- Drafting real YouTube comments and watching them arrive live (depends on the import).
