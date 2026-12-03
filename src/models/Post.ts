@@ -3,7 +3,7 @@ import { PLATFORMS } from "./constants";
 
 const postSchema = new Schema(
   {
-    brand: { type: String, required: true },
+    brandId: { type: Schema.Types.ObjectId, ref: "Brand", required: true },
     platform: { type: String, enum: PLATFORMS, required: true },
     externalId: { type: String, required: true },
     title: { type: String, required: true },

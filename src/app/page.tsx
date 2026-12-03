@@ -1,12 +1,19 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { listComments, type CommentListItem } from "@/lib/comments";
+import { ReviewItem } from "./ReviewItem";
 
 export default function Home() {
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-10">
-      <h1 className="text-2xl font-semibold">Comment Reply Agent</h1>
-      <p className="mt-1 text-sm text-zinc-500">Incoming comments for Brewline</p>
+    <main className="mx-auto w-full max-w-3xl px-6 py-10">
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-2xl font-semibold">Comment Reply Agent</h1>
+        <Link href="/settings" className="text-sm underline">
+          Settings
+        </Link>
+      </div>
+      <p className="mt-1 text-sm text-zinc-500">Review AI drafted replies for Brewline</p>
       <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading comments...</p>}>
         <CommentList />
       </Suspense>
@@ -34,39 +41,19 @@ async function CommentList() {
     return <p className="mt-6 text-sm text-zinc-500">No comments yet. Run npm run seed.</p>;
   }
 
+  const count = (s: string) => comments.filter((c) => c.status === s).length;
+
   return (
     <>
       <p className="mt-6 text-sm">
-        <span className="font-medium">{comments.length}</span> comments
+        <span className="font-medium">{comments.length}</span> comments: {count("new")} new, {count("drafted")} to
+        review, {count("approved")} approved, {count("rejected")} rejected
       </p>
-      <table className="mt-3 w-full border-collapse text-left text-sm">
-        <thead>
-          <tr className="border-b border-zinc-300 text-zinc-500">
-            <th className="py-2 pr-4 font-medium">Author</th>
-            <th className="py-2 pr-4 font-medium">Comment</th>
-            <th className="py-2 pr-4 font-medium">Post</th>
-            <th className="py-2 pr-4 font-medium">Platform</th>
-            <th className="py-2 pr-4 font-medium">Status</th>
-            <th className="py-2 font-medium">Published</th>
-          </tr>
-        </thead>
-        <tbody>
-          {comments.map((c) => (
-            <tr key={c.id} className="border-b border-zinc-200 align-top">
-              <td className="py-2 pr-4 whitespace-nowrap">{c.authorName}</td>
-              <td className="py-2 pr-4">{c.text}</td>
-              <td className="py-2 pr-4 text-zinc-600">{c.postTitle}</td>
-              <td className="py-2 pr-4">{c.platform}</td>
-              <td className="py-2 pr-4">{c.status}</td>
-              <td className="py-2 whitespace-nowrap text-zinc-600">
-                <time dateTime={c.publishedAt}>
-                  {new Date(c.publishedAt).toISOString().slice(0, 16).replace("T", " ")}
-                </time>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="mt-3 space-y-3">
+        {comments.map((c) => (
+          <ReviewItem key={c.id} comment={c} />
+        ))}
+      </ul>
     </>
   );
 }

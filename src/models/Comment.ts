@@ -12,6 +12,9 @@ const commentSchema = new Schema(
     // Set by the AI on Day 2. Lives on the comment because every list view reads it.
     label: { type: String, enum: [...LABELS, null], default: null },
     publishedAt: { type: Date, required: true },
+    // Last drafting failure, cleared on success. Lets a re-run retry only failures.
+    lastError: { type: String, default: null },
+    attempts: { type: Number, default: 0 },
   },
   { timestamps: true },
 );
