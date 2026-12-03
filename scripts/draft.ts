@@ -7,7 +7,8 @@ import { resolveLlmConfig } from "../src/lib/ai/config";
 import { processComment } from "../src/lib/drafts";
 import { Comment } from "../src/models";
 
-// Usage: npm run draft [-- --limit N] [-- --concurrency N]
+// Usage: npm run draft [-- --limit N] [--concurrency N] [--rpm N]
+// --rpm spaces out call starts to stay under a provider's requests-per-minute limit.
 // Drafts comments that are still "new", using the server's LLM settings.
 // Already drafted comments are never sent again.
 
@@ -22,13 +23,24 @@ const HARD_MAX = 500; // safety net on calls per run, whatever --limit says
 async function main() {
   const limit = Math.min(arg("limit", HARD_MAX), HARD_MAX);
   const concurrency = arg("concurrency", 4);
+  const rpm = arg("rpm", 0);
+  const minGapMs = rpm ? Math.ceil(60_000 / rpm) : 0;
+  let nextStartAt = 0;
+  // Shared across workers: each call reserves the next free start slot.
+  async function pace() {
+    if (!minGapMs) return;
+    const now = Date.now();
+    const startAt = Math.max(now, nextStartAt);
+    nextStartAt = startAt + minGapMs;
+    if (startAt > now) await new Promise((r) => setTimeout(r, startAt - now));
+  }
 
   const llm = resolveLlmConfig(null);
   await connectDb();
 
   const pending = await Comment.find({ status: "new" }, { _id: 1 }).sort({ publishedAt: 1 }).limit(limit).lean();
   const ids = pending.map((c) => String(c._id));
-  console.log(`Drafting ${ids.length} comments with ${llm.provider} (${llm.model}), concurrency ${concurrency}.`);
+  console.log(`Drafting ${ids.length} comments with ${llm.provider} (${llm.model}), concurrency ${concurrency}${rpm ? `, max ${rpm} requests/min` : ""}.`);
 
   const latencies: number[] = [];
   const failures: { id: string; error: string }[] = [];
@@ -37,6 +49,7 @@ async function main() {
   async function worker() {
     while (next < ids.length) {
       const id = ids[next++];
+      await pace();
       try {
         const r = await processComment(id, llm);
         latencies.push(r.latencyMs);

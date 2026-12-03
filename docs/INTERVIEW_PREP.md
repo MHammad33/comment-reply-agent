@@ -106,4 +106,22 @@ Next 16 turns on Cache Components by default. Anything uncached, like a database
 
 ---
 
+### How did you check the AI's quality? Did it hallucinate?
+
+**Short answer**
+"I wrote the 32 seed comments myself, so I knew the label I intended for each. First run: 28 of 32 labels matched. All 4 misses were purchase intent phrased as a question. I also read the drafts, and the model was inventing facts: noise levels, a kettle brand, shipping to Canada, gift wrapping. I tightened the prompt with purchase examples and a strict 'no facts you were not given' rule. Second run: every Groq label matched, but 6 of 25 drafts still invented something, including one refund promise the brand voice forbids."
+
+**What I learned**
+"A prompt fixes classification well, but it can't stop a model from filling gaps when it has no facts. The real fix is grounding: give it the brand's actual product and policy facts, and add an automatic check that flags refund, discount and shipping claims. Until then, human approval is the safety net. That's why nothing posts automatically."
+
+**Follow-up: how would you do this at scale?**
+"Keep a labeled eval set, run it on every prompt or model change, and track label accuracy plus a 'risky claim' rate. Don't ship a prompt change without the numbers."
+
+### What did you learn about free LLM tiers?
+
+**Short answer**
+"Groq's free tier limits tokens per minute, not just requests. Each call was about 800 tokens, so 8000 tokens a minute means about 8 calls a minute. My first run hit 429s, and the SDK's automatic retries inflated latency to 12 seconds on some calls. I added pacing to the batch script. At real volume this is a queue with workers and a paid tier."
+
+---
+
 <!-- New sections get added as we build: Mongoose, data model, AI labeling and structured output, brand voice, human-in-the-loop, SSE vs WebSockets, link tracking, YouTube API, testing, observability, Docker and Cloud Run, what breaks at 10x. -->

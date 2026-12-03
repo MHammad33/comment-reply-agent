@@ -70,6 +70,8 @@ function describeProviderError(config: LlmConfig, err: unknown): string {
       ? `${name} error${err.status ? ` ${err.status}` : ""}: ${err.message}`
       : `${name} call failed: ${err instanceof Error ? err.message : String(err)}`;
   // Some providers echo the key back in auth errors. Never pass it on.
-  const redacted = config.apiKey ? raw.split(config.apiKey).join("[redacted]") : raw;
+  // Provider account ids (Groq puts one in rate-limit errors) are not for visitors either.
+  let redacted = config.apiKey ? raw.split(config.apiKey).join("[redacted]") : raw;
+  redacted = redacted.replace(/\b(org|proj)[-_][A-Za-z0-9]+/g, "[account]");
   return redacted.slice(0, 500);
 }
