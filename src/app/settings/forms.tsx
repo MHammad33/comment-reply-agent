@@ -113,16 +113,19 @@ export function LlmForm({ providers, current }: { providers: Provider[]; current
   );
 }
 
-export function BrandForm({ voice: initialVoice, signOff: initialSignOff }: { voice: string; signOff: string }) {
+type BrandFields = { voice: string; signOff: string; productUrl: string };
+
+export function BrandForm(initial: BrandFields) {
   const router = useRouter();
-  const [voice, setVoice] = useState(initialVoice);
-  const [signOff, setSignOff] = useState(initialSignOff);
+  const [voice, setVoice] = useState(initial.voice);
+  const [signOff, setSignOff] = useState(initial.signOff);
+  const [productUrl, setProductUrl] = useState(initial.productUrl);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function save() {
     setBusy(true);
-    const { ok, data } = await send("/api/settings/brand", "PUT", { voice, signOff });
+    const { ok, data } = await send("/api/settings/brand", "PUT", { voice, signOff, productUrl });
     setMessage({ ok, text: ok ? "Saved." : data.error });
     setBusy(false);
     router.refresh();
@@ -138,8 +141,18 @@ export function BrandForm({ voice: initialVoice, signOff: initialSignOff }: { vo
         Sign-off
         <input className={input} value={signOff} onChange={(e) => setSignOff(e.target.value)} />
       </label>
+      <label className="block">
+        Product URL <span className="text-zinc-500">(where tracked links in buy replies go)</span>
+        <input
+          className={input}
+          type="url"
+          value={productUrl}
+          onChange={(e) => setProductUrl(e.target.value)}
+          placeholder="https://example.com/shop"
+        />
+      </label>
       <button className={button} disabled={busy} onClick={save}>
-        Save voice
+        Save brand
       </button>
       {message && <p className={message.ok ? "text-green-700" : "text-red-700"}>{message.text}</p>}
     </div>

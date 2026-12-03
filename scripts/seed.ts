@@ -3,7 +3,7 @@ config({ path: ".env.local", quiet: true });
 
 import mongoose from "mongoose";
 import { connectDb } from "../src/lib/db";
-import { Brand, Comment, Post, Reply } from "../src/models";
+import { Brand, Click, Comment, Link, Post, Reply } from "../src/models";
 
 const BRAND = {
   name: "Brewline",
@@ -84,6 +84,9 @@ async function main() {
 
   // Only remove fake data, so real YouTube imports (Day 4) survive a re-seed.
   const fakeCommentIds = await Comment.find({ platform: "fake" }).distinct("_id");
+  const fakeLinkIds = await Link.find({ commentId: { $in: fakeCommentIds } }).distinct("_id");
+  await Click.deleteMany({ linkId: { $in: fakeLinkIds } });
+  await Link.deleteMany({ _id: { $in: fakeLinkIds } });
   await Reply.deleteMany({ commentId: { $in: fakeCommentIds } });
   const removedComments = await Comment.deleteMany({ platform: "fake" });
   const removedPosts = await Post.deleteMany({ platform: "fake" });

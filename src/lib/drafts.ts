@@ -2,6 +2,7 @@ import { isValidObjectId } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { triageComment } from "@/lib/ai/llm";
+import { fillLinkPlaceholder, lengthWithLinks } from "@/lib/links";
 import type { LlmConfig } from "@/lib/ai/config";
 import { Brand, Comment, Post, Reply, type Label, type ReplyStatus } from "@/models";
 
@@ -89,27 +90,41 @@ export async function processComment(commentId: string, config: LlmConfig): Prom
 
 type Decision = "approve" | "edit" | "reject";
 
+const MAX_REPLY_LENGTH = 1000;
+
 // Only a reply still in "draft" can be decided. The status filter in the
 // update makes this atomic: two clicks cannot both win.
 async function decide(replyId: string, decision: Decision, text?: string) {
   assertId(replyId, "Reply");
   await connectDb();
 
+  const current = await Reply.findById(replyId, { draftText: 1, status: 1, commentId: 1 }).lean();
+
   let update: Record<string, unknown>;
   const filter: Record<string, unknown> = { _id: replyId, status: "draft" };
   if (decision === "approve") {
     // Approve exactly the text the reviewer saw. If a regenerate changed it
     // in between, the filter misses and the reviewer gets a 409.
-    const current = await Reply.findById(replyId, { draftText: 1 }).lean();
     filter.draftText = current?.draftText ?? { $ne: null };
     update = { status: "approved", finalText: current?.draftText ?? null };
   } else if (decision === "edit") {
     const clean = (text ?? "").trim();
     if (!clean) throw badRequest("Reply text cannot be empty");
-    if (clean.length > 1000) throw badRequest("Reply text is too long (max 1000 characters)");
+    if (clean.length > MAX_REPLY_LENGTH) throw badRequest(`Reply text is too long (max ${MAX_REPLY_LENGTH} characters)`);
     update = { status: "edited", finalText: clean };
   } else {
     update = { status: "rejected", finalText: null };
+  }
+
+  // Swap {{link}} for a tracked short link. Only for a reply still in draft,
+  // so a decided reply never gets a link it will not use.
+  const finalText = update.finalText as string | null;
+  if (current && current.status === "draft" && finalText) {
+    // Checked before the link is created, so a too-long reply leaves no link behind.
+    if (lengthWithLinks(finalText) > MAX_REPLY_LENGTH) {
+      throw badRequest(`Reply is too long once the tracked link is added (max ${MAX_REPLY_LENGTH} characters)`);
+    }
+    update.finalText = await fillLinkPlaceholder(finalText, current._id, current.commentId);
   }
 
   const reply = await Reply.findOneAndUpdate(filter, update, { returnDocument: "after" });

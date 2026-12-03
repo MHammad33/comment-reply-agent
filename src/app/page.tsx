@@ -1,19 +1,23 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { connection } from "next/server";
-import { listComments, type CommentListItem } from "@/lib/comments";
+import { listComments, listPostOptions, type CommentListItem } from "@/lib/comments";
+import { appBaseUrl } from "@/lib/links";
 import { ReviewItem } from "./ReviewItem";
+import { LiveUpdates } from "./LiveUpdates";
+import { AddCommentForm } from "./AddCommentForm";
+import { Nav } from "./Nav";
 
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-10">
       <div className="flex items-baseline justify-between">
         <h1 className="text-2xl font-semibold">Comment Reply Agent</h1>
-        <Link href="/settings" className="text-sm underline">
-          Settings
-        </Link>
+        <Nav current="/" />
       </div>
-      <p className="mt-1 text-sm text-zinc-500">Review AI drafted replies for Brewline</p>
+      <div className="mt-1 flex items-center justify-between">
+        <p className="text-sm text-zinc-500">Review AI drafted replies for Brewline</p>
+        <LiveUpdates />
+      </div>
       <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading comments...</p>}>
         <CommentList />
       </Suspense>
@@ -26,8 +30,9 @@ async function CommentList() {
   await connection();
 
   let comments: CommentListItem[];
+  let posts: { id: string; title: string }[];
   try {
-    comments = await listComments();
+    [comments, posts] = await Promise.all([listComments(), listPostOptions()]);
   } catch (err) {
     console.error("Failed to load comments", err);
     return (
@@ -45,13 +50,14 @@ async function CommentList() {
 
   return (
     <>
+      {posts.length > 0 && <AddCommentForm posts={posts} />}
       <p className="mt-6 text-sm">
         <span className="font-medium">{comments.length}</span> comments: {count("new")} new, {count("drafted")} to
         review, {count("approved")} approved, {count("rejected")} rejected
       </p>
       <ul className="mt-3 space-y-3">
         {comments.map((c) => (
-          <ReviewItem key={c.id} comment={c} />
+          <ReviewItem key={c.id} comment={c} linkBase={appBaseUrl()} />
         ))}
       </ul>
     </>
