@@ -69,6 +69,7 @@ export async function importVideoComments(
       result.pages += 1;
       result.fetched += page.items.length;
 
+      const now = new Date();
       const ops: Parameters<typeof Comment.bulkWrite>[0] = [];
       for (const thread of page.items) {
         const mapped = mapThread(thread, video.channelId);
@@ -93,6 +94,11 @@ export async function importVideoComments(
                 label: null,
                 lastError: null,
                 attempts: 0,
+                // Set here, not by Mongoose: its timestamps option also $sets
+                // updatedAt on matched comments, which re-sends every stored
+                // comment to the live feed on each re-import.
+                createdAt: now,
+                updatedAt: now,
               },
             },
             upsert: true,
@@ -101,9 +107,8 @@ export async function importVideoComments(
       }
 
       // Each page is its own write: a failure on page 3 keeps pages 1 and 2.
-      // timestamps: true makes Mongoose set createdAt/updatedAt on inserts,
-      // which is what the live feed polls on.
-      const write = ops.length ? await Comment.bulkWrite(ops, { ordered: false, timestamps: true }) : null;
+      // timestamps: false because createdAt/updatedAt are in $setOnInsert above.
+      const write = ops.length ? await Comment.bulkWrite(ops, { ordered: false, timestamps: false }) : null;
       const inserted = write?.upsertedCount ?? 0;
       result.inserted += inserted;
       result.existing += ops.length - inserted;

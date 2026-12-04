@@ -75,6 +75,23 @@ describe("importVideoComments", () => {
     });
   });
 
+  it("leaves updatedAt alone on stored comments, so a re-import sends no feed changes", async () => {
+    await seedBrandAndPost();
+    await importVideoComments(stubClient([page1, page2]), VIDEO.id);
+    // An old stamp, written past Mongoose so it is not replaced with "now".
+    const old = new Date("2026-01-01T00:00:00Z");
+    await Comment.collection.updateMany({ platform: "youtube" }, { $set: { updatedAt: old } });
+
+    const newer = [thread("c6", "Is the grinder back in stock?"), ...page1];
+    await importVideoComments(stubClient([newer, page2]), VIDEO.id);
+
+    const stamps = Object.fromEntries(
+      (await Comment.find({ platform: "youtube" }).lean()).map((c) => [c.externalId, c.updatedAt.getTime()]),
+    );
+    expect(stamps).toMatchObject({ c2: old.getTime(), c3: old.getTime(), c5: old.getTime() });
+    expect(stamps.c6).toBeGreaterThan(old.getTime()); // a new comment still reaches the feed
+  });
+
   it("picks up new comments on top and stops at the first fully known page", async () => {
     await seedBrandAndPost();
     await importVideoComments(stubClient([page1, page2]), VIDEO.id);
