@@ -13,6 +13,8 @@ export type DraftRun = {
   pausedUntil: Date | null;
   // "new" comments due now that this run did not get to.
   remaining: number;
+  // The provider rejected the key: nothing more will draft until Settings change.
+  badKey: boolean;
 };
 
 export type DraftPendingOptions = {
@@ -22,6 +24,8 @@ export type DraftPendingOptions = {
   // Stop claiming after this long (the job endpoint must answer before Cloud Run's timeout).
   maxMs?: number;
   now?: () => Date;
+  // Draft this comment first if it is due.
+  preferId?: string;
 };
 
 // Drafts due "new" comments one at a time until none is due, a limit is hit,
@@ -38,7 +42,7 @@ export async function draftPending(opts: DraftPendingOptions = {}): Promise<Draf
   await connectDb();
   await backfillDue(now());
 
-  const run: DraftRun = { drafted: 0, failed: 0, pausedUntil: null, remaining: 0 };
+  const run: DraftRun = { drafted: 0, failed: 0, pausedUntil: null, remaining: 0, badKey: false };
   while (run.drafted + run.failed < maxComments && Date.now() - started < maxMs) {
     if (key) {
       const paused = await pausedUntil(key, now());
@@ -48,7 +52,7 @@ export async function draftPending(opts: DraftPendingOptions = {}): Promise<Draf
       }
     }
 
-    const lease = await claimNext(now());
+    const lease = await claimNext(now(), run.drafted + run.failed === 0 ? opts.preferId : undefined);
     if (!lease) break;
 
     try {
@@ -57,7 +61,10 @@ export async function draftPending(opts: DraftPendingOptions = {}): Promise<Draf
     } catch (err) {
       run.failed += 1; // draftLeased already saved and logged it
       // A rejected key fails every comment the same way: leave the rest queued.
-      if (err instanceof ProviderError && err.kind === "bad_key") break;
+      if (err instanceof ProviderError && err.kind === "bad_key") {
+        run.badKey = true;
+        break;
+      }
     }
   }
 

@@ -68,6 +68,13 @@ describe("draftPending", () => {
     expect(r).toMatchObject({ drafted: 2, remaining: 1, pausedUntil: null });
   });
 
+  it("drafts the preferred comment first (the test form's new comment jumps the backlog)", async () => {
+    const { ids } = await newComments(3);
+    const r = await run(clock(), { preferId: ids[2], maxComments: 1 });
+    expect(r).toMatchObject({ drafted: 1, remaining: 2 });
+    expect((await Comment.findById(ids[2]).lean())!.status).toBe("drafted");
+  });
+
   it("takes a comment back from a worker whose lease ran out", async () => {
     const [id] = (await newComments(1)).ids;
     const c = clock();

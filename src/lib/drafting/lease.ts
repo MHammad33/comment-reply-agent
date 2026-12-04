@@ -14,13 +14,20 @@ export type Lease = { comment: LeasedComment; until: Date };
 const leaseFree = (now: Date) => ({ $or: [{ leaseUntil: null }, { leaseUntil: { $lte: now } }] });
 
 // Takes the oldest due "new" comment, atomically: two workers never get the same one.
-export async function claimNext(now: Date): Promise<Lease | null> {
+// preferId: try that comment first if it is due (a visitor's own test comment
+// should not wait behind a backlog of imported ones).
+export async function claimNext(now: Date, preferId?: string): Promise<Lease | null> {
   const until = new Date(now.getTime() + LEASE_MS);
-  const comment = await Comment.findOneAndUpdate(
-    { status: "new", nextAttemptAt: { $ne: null, $lte: now }, ...leaseFree(now) },
-    { $set: { leaseUntil: until } },
-    { sort: { nextAttemptAt: 1, _id: 1 }, returnDocument: "after" },
-  ).lean();
+  const due = { status: "new", nextAttemptAt: { $ne: null, $lte: now }, ...leaseFree(now) };
+  const claim = (filter: object) =>
+    Comment.findOneAndUpdate(
+      filter,
+      { $set: { leaseUntil: until } },
+      { sort: { nextAttemptAt: 1, _id: 1 }, returnDocument: "after" },
+    ).lean();
+
+  const comment =
+    (preferId && isValidObjectId(preferId) ? await claim({ ...due, _id: preferId }) : null) ?? (await claim(due));
   return comment ? { comment, until } : null;
 }
 
