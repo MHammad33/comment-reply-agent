@@ -16,3 +16,8 @@ export type ProviderId = (typeof PROVIDER_IDS)[number];
 // "none" is the fake provider, which needs no key.
 export const KEY_SOURCES = ["server", "visitor", "none"] as const;
 export type KeySource = (typeof KEY_SOURCES)[number];
+
+// Why the last drafting attempt failed. Decides whether the queue waits,
+// backs off or stops (see src/lib/drafting/schedule.ts).
+export const PROVIDER_ERROR_KINDS = ["rate_limited", "daily_cap", "provider_down", "bad_key", "bad_output"] as const;
+export type ProviderErrorKind = (typeof PROVIDER_ERROR_KINDS)[number];

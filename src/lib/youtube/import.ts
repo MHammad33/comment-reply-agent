@@ -94,6 +94,11 @@ export async function importVideoComments(
                 label: null,
                 lastError: null,
                 attempts: 0,
+                // Due now: the drafting queue picks it up with no human action.
+                nextAttemptAt: now,
+                leaseUntil: null,
+                errorKind: null,
+                failures: 0,
                 // Set here, not by Mongoose: its timestamps option also $sets
                 // updatedAt on matched comments, which re-sends every stored
                 // comment to the live feed on each re-import.
@@ -109,6 +114,10 @@ export async function importVideoComments(
       // Each page is its own write: a failure on page 3 keeps pages 1 and 2.
       // timestamps: false because createdAt/updatedAt are in $setOnInsert above.
       const write = ops.length ? await Comment.bulkWrite(ops, { ordered: false, timestamps: false }) : null;
+      // With ordered: false, Mongoose drops a document that fails casting or a
+      // default and reports success. Fail loudly instead of counting it as "existing".
+      const dropped = (write as { mongoose?: { validationErrors?: unknown[] } } | null)?.mongoose?.validationErrors ?? [];
+      if (dropped.length) throw new Error(`Import could not store ${dropped.length} comment(s): ${String(dropped[0])}`);
       const inserted = write?.upsertedCount ?? 0;
       result.inserted += inserted;
       result.existing += ops.length - inserted;

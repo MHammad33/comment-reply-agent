@@ -1,12 +1,13 @@
 import { APIConnectionError, APIError } from "openai";
 import { ContentFilterFinishReasonError, LengthFinishReasonError } from "openai/core/error";
 import { AppError } from "@/lib/errors";
+import type { ProviderErrorKind } from "@/models/constants";
+
+export type { ProviderErrorKind };
 
 // What went wrong with an LLM call, in terms the drafting queue can act on:
 // wait and retry (rate_limited, daily_cap), back off (provider_down),
 // retry once (bad_output), or stop and ask a human (bad_key).
-export const PROVIDER_ERROR_KINDS = ["rate_limited", "daily_cap", "provider_down", "bad_key", "bad_output"] as const;
-export type ProviderErrorKind = (typeof PROVIDER_ERROR_KINDS)[number];
 
 const STATUS: Record<ProviderErrorKind, number> = {
   rate_limited: 429,
