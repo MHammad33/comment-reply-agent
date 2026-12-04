@@ -4,6 +4,7 @@ config({ path: ".env.local", quiet: true });
 import mongoose from "mongoose";
 import { connectDb } from "../src/lib/db";
 import { resolveLlmConfig } from "../src/lib/ai/config";
+import { ProviderError } from "../src/lib/ai/errors";
 import { processComment } from "../src/lib/drafts";
 import { Comment } from "../src/models";
 
@@ -58,8 +59,8 @@ async function main() {
         const error = err instanceof Error ? err.message : String(err);
         failures.push({ id, error });
         console.log(`  FAIL ${id}  ${error}`);
-        // Daily cap hit: every further call would fail the same way.
-        if (error.includes("daily limit")) next = ids.length;
+        // Daily cap or a bad key: every further call would fail the same way.
+        if (err instanceof ProviderError && (err.kind === "daily_cap" || err.kind === "bad_key")) next = ids.length;
       }
     }
   }

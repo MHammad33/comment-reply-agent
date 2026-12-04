@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fakeTriage } from "./fake";
+import { fakeFailure, fakeTriage } from "./fake";
 import { buildMessages, type TriageInput } from "./prompt";
 import { openVisitorSettings, resolveLlmConfig, sealVisitorSettings } from "./config";
 import { LINK_PLACEHOLDER, triageSchema } from "./schema";
@@ -22,6 +22,14 @@ describe("fake provider", () => {
     const t = fakeTriage(input(text));
     expect(t.label).toBe(label);
     expect(triageSchema.safeParse(t).success).toBe(true);
+  });
+
+  it("fails on demand with FAKE_LLM_FAIL, and not otherwise", () => {
+    expect(fakeFailure(undefined)).toBeNull();
+    expect(fakeFailure("nonsense")).toBeNull();
+    expect(fakeFailure("rate_limited:90000")).toMatchObject({ kind: "rate_limited", retryAfterMs: 90_000 });
+    expect(fakeFailure("bad_key")).toMatchObject({ kind: "bad_key", status: 401 });
+    expect(fakeFailure("daily_cap")).toMatchObject({ kind: "daily_cap", status: 429 });
   });
 
   it("gives spam no reply and buyers a link placeholder", () => {

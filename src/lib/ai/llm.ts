@@ -1,8 +1,8 @@
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { badGateway } from "@/lib/errors";
 import type { LlmConfig } from "./config";
-import { fakeTriage } from "./fake";
+import { ProviderError, toProviderError } from "./errors";
+import { fakeFailure, fakeTriage } from "./fake";
 import { buildMessages, type TriageInput } from "./prompt";
 import { PROVIDERS } from "./providers";
 import { triageSchema, type Triage } from "./schema";
@@ -19,6 +19,14 @@ export type TriageResult = {
 // One call: label + reason + reply, as structured output.
 export async function triageComment(config: LlmConfig, input: TriageInput): Promise<TriageResult> {
   if (config.provider === "fake") {
+    const failure = fakeFailure();
+    if (failure) {
+      logger.warn(
+        { event: "llm.call", ok: false, ...callInfo(config), latencyMs: 0, kind: failure.kind, error: failure.message },
+        "LLM call failed",
+      );
+      throw failure;
+    }
     const start = performance.now();
     const triage = fakeTriage(input);
     const latencyMs = Math.round(performance.now() - start);
@@ -32,7 +40,9 @@ export async function triageComment(config: LlmConfig, input: TriageInput): Prom
     apiKey: config.apiKey ?? "",
     baseURL: PROVIDERS[config.provider].baseURL ?? undefined,
     timeout: 20_000,
-    maxRetries: 2, // SDK retries 408, 409, 429 and 5xx with backoff
+    // One quick SDK retry for a blip (408, 409, 429, 5xx). Longer waits are the
+    // drafting queue's job, so a rate limit never holds a request for a minute.
+    maxRetries: 1,
   });
 
   const start = performance.now();
@@ -44,23 +54,42 @@ export async function triageComment(config: LlmConfig, input: TriageInput): Prom
       response_format: zodResponseFormat(triageSchema, "comment_triage"),
     });
   } catch (err) {
-    const message = describeProviderError(config, err);
+    // The redacted provider text goes to the log. The thrown error carries a plain message.
+    const raw = describeProviderError(config, err);
+    const failure = toProviderError(PROVIDERS[config.provider].name, err, raw);
     logger.warn(
-      { event: "llm.call", ok: false, ...callInfo(config), latencyMs: Math.round(performance.now() - start), error: message },
+      {
+        event: "llm.call",
+        ok: false,
+        ...callInfo(config),
+        latencyMs: Math.round(performance.now() - start),
+        kind: failure.kind,
+        retryAfterMs: failure.retryAfterMs,
+        error: raw,
+      },
       "LLM call failed",
     );
-    throw badGateway(message);
+    throw failure;
   }
   const latencyMs = Math.round(performance.now() - start);
 
   const message = completion.choices[0]?.message;
-  if (message?.refusal) throw badGateway(`${PROVIDERS[config.provider].name} refused: ${message.refusal}`);
+  if (message?.refusal) {
+    logger.warn(
+      { event: "llm.call", ok: false, ...callInfo(config), latencyMs, kind: "bad_output", error: `refused: ${message.refusal}` },
+      "LLM refused",
+    );
+    throw new ProviderError("bad_output", `${PROVIDERS[config.provider].name} refused to answer this comment.`);
+  }
 
   // Validate again: not every provider enforces the schema as strictly as OpenAI.
   const parsed = triageSchema.safeParse(message?.parsed);
   if (!parsed.success) {
-    logger.warn({ event: "llm.call", ok: false, ...callInfo(config), latencyMs, error: "schema mismatch" }, "LLM output invalid");
-    throw badGateway(`${PROVIDERS[config.provider].name} returned output that does not match the schema.`);
+    logger.warn(
+      { event: "llm.call", ok: false, ...callInfo(config), latencyMs, kind: "bad_output", error: "schema mismatch" },
+      "LLM output invalid",
+    );
+    throw new ProviderError("bad_output", `${PROVIDERS[config.provider].name} returned an unusable answer. Try again.`);
   }
 
   const inputTokens = completion.usage?.prompt_tokens ?? null;

@@ -1,6 +1,8 @@
 import type { Label } from "@/models/constants";
 import type { TriageInput } from "./prompt";
 import { LINK_PLACEHOLDER, type Triage } from "./schema";
+import { providerFailure, type ProviderError } from "./errors";
+import { dailyCap, dailyCapReached } from "./usageCap";
 
 // Deterministic stand-in for a real model. Keyword rules, no network.
 // Good enough to drive the UI and tests. Says nothing about real label quality.
@@ -24,6 +26,25 @@ const REPLIES: Record<Exclude<Label, "spam">, string> = {
   complaint: "Sorry about this. Please DM us your order number and we will make it right.",
   wants_to_buy: `Great choice! You can get it here: ${LINK_PLACEHOLDER}`,
 };
+
+// FAKE_LLM_FAIL makes every fake call fail, to try the retry paths without a
+// real provider: "rate_limited", "rate_limited:90000" (wait in ms),
+// "provider_down", "bad_key", "bad_output" or "daily_cap". Unset: no failures.
+export function fakeFailure(setting = process.env.FAKE_LLM_FAIL): ProviderError | null {
+  const spec = setting?.trim();
+  if (!spec) return null;
+  const [kind, msText] = spec.split(":");
+  const ms = Number(msText);
+  const retryAfterMs = Number.isFinite(ms) && ms > 0 ? ms : undefined;
+
+  if (kind === "daily_cap") return dailyCapReached(dailyCap());
+  if (kind === "rate_limited" || kind === "provider_down" || kind === "bad_key" || kind === "bad_output") {
+    return providerFailure(kind, FAKE_NAME, retryAfterMs);
+  }
+  return null;
+}
+
+const FAKE_NAME = "The fake provider";
 
 export function fakeTriage(input: TriageInput): Triage {
   const label = RULES.find(([, re]) => re.test(input.commentText))?.[0] ?? "question";

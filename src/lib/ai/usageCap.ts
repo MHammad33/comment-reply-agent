@@ -1,5 +1,5 @@
 import { connectDb } from "@/lib/db";
-import { tooManyRequests } from "@/lib/errors";
+import { ProviderError } from "./errors";
 import { UsageCounter } from "@/models";
 
 export function dailyCap(): number {
@@ -22,10 +22,22 @@ export async function reserveServerKeyCall(): Promise<void> {
   );
   if (counter && counter.serverKeyCalls > cap) {
     await UsageCounter.updateOne({ day }, { $inc: { serverKeyCalls: -1 } });
-    throw tooManyRequests(
-      `The shared key reached its daily limit of ${cap} calls. Add your own key in Settings to keep going.`,
-    );
+    throw dailyCapReached(cap);
   }
+}
+
+// The counter is per UTC day, so the cap lifts at the next UTC midnight.
+export function msUntilNextUtcDay(now = new Date()): number {
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return next - now.getTime();
+}
+
+export function dailyCapReached(cap: number, now = new Date()): ProviderError {
+  return new ProviderError(
+    "daily_cap",
+    `The shared key reached its daily limit of ${cap} calls. Add your own key in Settings to keep going.`,
+    msUntilNextUtcDay(now),
+  );
 }
 
 export async function serverKeyCallsToday(): Promise<number> {
