@@ -177,6 +177,8 @@ Issue: #9. Branch: `feat/9-day4-youtube-tests`. Design: `docs/day-4-youtube-test
 
 **Done when: comments from a real YouTube video are imported, drafted and shown on the review page, and `npm test` passes locally and in GitHub Actions.** Partly met. `npm test` passes locally (118 tests). The YouTube import is built and tested against a stub, but has not run against the real API yet (no `YOUTUBE_API_KEY`). GitHub Actions has not run yet (first run is on this branch's PR). Issue #9 stays open until both are done.
 
+**Update Fri Dec 4: met.** CI passed on `main` after the merge. The real YouTube check is below, and it found one bug in the import, fixed on `fix/9-reimport-timestamps`.
+
 ### What got done
 - YouTube client with plain `fetch` and zod. Key sent in the `X-Goog-Api-Key` header, never in the URL. Clear messages for `videoNotFound`, `commentsDisabled`, `quotaExceeded`, bad key. One retry on 5xx, none on 4xx.
 - Mapping: watch, youtu.be, shorts, embed and live URLs or a bare id. Skips the video owner's own comments, empty text and text over 5000 characters. Top-level comments only.
@@ -215,7 +217,28 @@ Issue: #9. Branch: `feat/9-day4-youtube-tests`. Design: `docs/day-4-youtube-test
 - Import script without network: missing argument, a Vimeo URL and a missing key each stopped with a one-line message before any API call.
 - Typecheck, lint, build: pass.
 
-### Not verified
-- A real YouTube import (no `YOUTUBE_API_KEY` yet). Includes whether YouTube accepts the key in the `X-Goog-Api-Key` header (Google documents it for Cloud APIs, YouTube's own examples only show `key=`), and whether real responses match the zod schemas built from the docs.
-- GitHub Actions: the workflow has not run yet.
-- Drafting real YouTube comments and watching them arrive live (depends on the import).
+### Not verified (at merge)
+- ~~A real YouTube import~~. Done Dec 4, see below.
+- ~~GitHub Actions~~. Passed on `main` in 1m29s.
+- ~~Drafting real YouTube comments and watching them arrive live~~. Done Dec 4, see below.
+
+### Real YouTube check (Fri Dec 4)
+Video: "A Better 1 Cup V60 Technique" (`1oB1oDrDkHM`, James Hoffmann). Picked because it fits the Brewline brand, so the drafts can be judged. 8 quota units in total.
+
+- **Import:** fetched 50, inserted 49, skipped 1 own-channel comment, 1 page, 2 quota units, 1179 ms. YouTube accepts the key in the `X-Goog-Api-Key` header, and real responses pass the zod schemas.
+- **Re-import:** inserted 0, existing 49, stopped at the first page. Still 49 comments in the database.
+- **Live feed:** imported 5 more with the review page open. The counter went to "5 new" with no reload.
+- **Drafting with Groq** (`openai/gpt-oss-20b`): at `--rpm 25 --concurrency 3`, 31 drafted and 20 failed with 429. Groq's free tier allows 8,000 tokens a minute and one draft uses about 1,450, so about 5 drafts a minute. Failed comments stay `new`, so a second run at `--rpm 4 --concurrency 1` drafted all 20 with 0 failures (avg 1028 ms, p95 1550 ms).
+- **Labels:** 41 question, 6 complaint, 1 spam, 1 wants_to_buy. Praise and chat have no label, so they land in `question`. The model's own reason on one: "Positive remark, not a question, complaint, wants_to_buy, or spam, but must be classified."
+- **Draft quality:** same problem as #6, on real comments. Invented or wrong facts: the V60 is "made from 100% recyclable materials", a 1:15 ratio that does not match the video, "try a coarser grind" for water that drains too fast (finer slows it), bitterness blamed on a grind that is too coarse (usually too fine), and an offer of a replacement mug. Many drafts promise "our team will get back to you", which nobody will do. 2 of 49 drafts dropped the sign-off.
+
+### Bug found and fixed: re-import touched every stored comment
+- **Problem:** the re-import moved `updatedAt` on all 49 stored comments to the re-import time. `bulkWrite(..., { timestamps: true })` makes Mongoose `$set` `updatedAt` on matched documents too, not only on inserts. So "existing comments are never changed" was not true, and every re-import sent every stored comment to open review pages as a change.
+- **Fix:** `createdAt` and `updatedAt` now go in `$setOnInsert`, with `timestamps: false`.
+- **Test:** a new integration test stamps stored comments with an old date, re-imports with one new comment on top, and checks the old stamps are unchanged and the new comment's is newer. It failed before the fix and passes after. 119 tests pass.
+- **Real check after the fix:** re-imported the same video. All 54 comments kept `updatedAt` 12:01:16.637.
+
+### Follow-ups
+- Draft script: back off and retry on 429 using the provider's "try again in" hint, instead of failing on the first try.
+- Labels: add a label for praise and chat, or let the model skip them.
+- Grounding and risky-claim flags: #6.
