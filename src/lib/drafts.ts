@@ -2,6 +2,7 @@ import { isValidObjectId } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { triageComment } from "@/lib/ai/llm";
+import { withSignOff } from "@/lib/ai/signOff";
 import { fillLinkPlaceholder, lengthWithLinks } from "@/lib/links";
 import type { LlmConfig } from "@/lib/ai/config";
 import { Brand, Comment, Post, Reply, type Label, type ReplyStatus } from "@/models";
@@ -42,7 +43,6 @@ export async function processComment(commentId: string, config: LlmConfig): Prom
     result = await triageComment(config, {
       brandName: brand.name,
       voice: brand.voice,
-      signOff: brand.signOff ?? "",
       postTitle: post.title,
       authorName: comment.authorName,
       commentText: comment.text,
@@ -59,7 +59,7 @@ export async function processComment(commentId: string, config: LlmConfig): Prom
   const reply = await Reply.findOneAndUpdate(
     { commentId: comment._id },
     {
-      draftText: triage.reply,
+      draftText: withSignOff(triage.reply, brand.signOff ?? ""),
       reason: triage.reason,
       finalText: null,
       status: "draft",

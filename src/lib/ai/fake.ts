@@ -30,10 +30,10 @@ export function fakeTriage(input: TriageInput): Triage {
   if (label === "spam") {
     return { label, reason: "[fake] Matched a spam keyword rule.", reply: null };
   }
-  const signOff = input.signOff ? ` ${input.signOff}` : "";
+  // No sign-off here: processComment adds it for every provider.
   return {
     label,
     reason: `[fake] Matched a ${label} keyword rule.`,
-    reply: `[fake] ${REPLIES[label]}${signOff}`,
+    reply: `[fake] ${REPLIES[label]}`,
   };
 }

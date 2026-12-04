@@ -3,7 +3,6 @@ import { LINK_PLACEHOLDER } from "./schema";
 export type TriageInput = {
   brandName: string;
   voice: string;
-  signOff: string;
   postTitle: string;
   authorName: string;
   commentText: string;
@@ -30,7 +29,7 @@ export function buildMessages(input: TriageInput) {
     "Never state product specs, compatibility, prices, discounts, shipping countries, gift options, refunds, dates,",
     "or which products the brand uses, unless the post title says it. For any question you cannot answer from the",
     "post title, thank them and say the team will confirm the details. A short honest reply beats a confident guess.",
-    input.signOff ? `End the reply with this sign-off: ${input.signOff}` : "",
+    "Do not add a sign-off or the brand name at the end. It is added for you.",
     "",
     "Brand voice:",
     input.voice,

@@ -24,6 +24,24 @@ describe("processComment (fake provider)", () => {
     expect(await Comment.findById(c._id).lean()).toMatchObject({ status: "drafted", label: "wants_to_buy", lastError: null });
   });
 
+  it("ends every drafted reply with the brand sign-off exactly once, and spam with none", async () => {
+    const { post } = await seedBrandAndPost();
+    const make = (externalId: string, text: string) =>
+      Comment.create({ postId: post._id, platform: "fake", externalId, authorName: "a", text, publishedAt: new Date() });
+    const buyer = await make("s1", "Where can I buy this?");
+    const spam = await make("s2", "Get 10k followers, DM me");
+    const config = resolveLlmConfig(null);
+
+    await processComment(String(buyer._id), config);
+    await processComment(String(buyer._id), config); // regenerate: still once
+    await processComment(String(spam._id), config);
+
+    const draft = (await Reply.findOne({ commentId: buyer._id }).lean())!.draftText!;
+    expect(draft.endsWith(" - Brewline team")).toBe(true);
+    expect(draft.match(/Brewline team/g)).toHaveLength(1);
+    expect((await Reply.findOne({ commentId: spam._id }).lean())!.draftText).toBeNull();
+  });
+
   it("refuses to redraft a decided comment (409)", async () => {
     const { post } = await seedBrandAndPost();
     const { commentId, replyId } = await draftedComment(post._id);

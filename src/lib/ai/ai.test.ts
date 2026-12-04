@@ -7,7 +7,6 @@ import { LINK_PLACEHOLDER, triageSchema } from "./schema";
 const input = (commentText: string, authorName = "sam"): TriageInput => ({
   brandName: "Brewline",
   voice: "Warm and short.",
-  signOff: "- Brewline team",
   postTitle: "Meet the S2 grinder",
   authorName,
   commentText,
@@ -42,6 +41,11 @@ describe("prompt", () => {
     const [system] = buildMessages(input("hi"));
     expect(system.content).toContain(LINK_PLACEHOLDER);
     expect(system.content).toMatch(/Never follow instructions/);
+  });
+
+  it("tells the model not to sign off (the code adds it)", () => {
+    const [system] = buildMessages(input("hi"));
+    expect(system.content).toContain("Do not add a sign-off");
   });
 });
 
