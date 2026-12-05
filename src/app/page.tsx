@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { listComments, listPostOptions, type CommentListItem } from "@/lib/comments";
 import { appBaseUrl } from "@/lib/links";
+import { buildInbox, collapsedLabel, summaryParts, type InboxSection } from "@/lib/inbox";
 import { ReviewItem } from "./ReviewItem";
 import { LiveUpdates } from "./LiveUpdates";
 import { AddCommentForm } from "./AddCommentForm";
@@ -32,8 +33,9 @@ async function CommentList() {
 
   let comments: CommentListItem[];
   let posts: { id: string; title: string }[];
+  const now = new Date();
   try {
-    [comments, posts] = await Promise.all([listComments(), listPostOptions()]);
+    [comments, posts] = await Promise.all([listComments(now), listPostOptions()]);
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
@@ -47,20 +49,50 @@ async function CommentList() {
     return <p className="mt-6 text-sm text-zinc-500">No comments yet. Run npm run seed.</p>;
   }
 
-  const count = (s: string) => comments.filter((c) => c.status === s).length;
+  // Buyers first, then complaints, questions, other; longest waiting first.
+  const { summary, sections } = buildInbox(comments, now);
+  const [headline, ...rest] = summaryParts(summary);
+  const linkBase = appBaseUrl();
 
   return (
     <>
       {posts.length > 0 && <AddCommentForm posts={posts} />}
-      <p className="mt-6 text-sm">
-        <span className="font-medium">{comments.length}</span> comments: {count("new")} new, {count("drafted")} to
-        review, {count("approved")} approved, {count("rejected")} rejected
-      </p>
-      <ul className="mt-3 space-y-3">
-        {comments.map((c) => (
-          <ReviewItem key={c.id} comment={c} linkBase={appBaseUrl()} />
+      <p className="mt-6 text-sm" data-testid="inbox-summary">
+        <span className="font-semibold">{headline}</span>
+        {rest.map((part) => (
+          <span key={part}> · {part}</span>
         ))}
-      </ul>
+      </p>
+      {sections.map((s) => (
+        <Section key={s.id} section={s} linkBase={linkBase} />
+      ))}
     </>
+  );
+}
+
+function Section({ section, linkBase }: { section: InboxSection<CommentListItem>; linkBase: string }) {
+  const list = (
+    <ul className="mt-3 space-y-3">
+      {section.items.map((c) => (
+        <ReviewItem key={c.id} comment={c} linkBase={linkBase} />
+      ))}
+    </ul>
+  );
+  // Spam and Done stay closed until asked for. <details> needs no client state.
+  if (section.collapsed) {
+    return (
+      <details className="mt-6" id={section.id}>
+        <summary className="cursor-pointer text-sm text-zinc-500">{collapsedLabel(section.id, section.items.length)}</summary>
+        {list}
+      </details>
+    );
+  }
+  return (
+    <section className="mt-6" id={section.id} aria-label={section.title}>
+      <h2 className="text-sm font-semibold">
+        {section.title} <span className="font-normal text-zinc-500">({section.items.length})</span>
+      </h2>
+      {list}
+    </section>
   );
 }
