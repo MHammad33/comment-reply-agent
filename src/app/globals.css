@@ -1,26 +1,36 @@
 @import "tailwindcss";
 
+/* Light by default, dark when the system asks for it. Zinc neutrals. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --background: #fafafa; /* zinc-50 */
+  --surface: #ffffff;
+  --foreground: #18181b; /* zinc-900 */
+  --muted: #52525b; /* zinc-600 */
+  --border: #e4e4e7; /* zinc-200 */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #09090b; /* zinc-950 */
+    --surface: #18181b; /* zinc-900 */
+    --foreground: #f4f4f5; /* zinc-100 */
+    --muted: #a1a1aa; /* zinc-400 */
+    --border: #27272a; /* zinc-800 */
   }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }

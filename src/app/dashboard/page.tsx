@@ -1,21 +1,22 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getClickStats, type ClickStats } from "@/lib/clicks";
-import { Nav } from "../Nav";
+import { labelName } from "@/lib/labels";
+import { AppHeader } from "../ui/AppHeader";
 import { errInfo, logger } from "@/lib/log";
 
 export default function DashboardPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-10">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <Nav current="/dashboard" />
-      </div>
+    <>
+    <AppHeader current="/dashboard" />
+    <main className="mx-auto w-full max-w-3xl px-6 py-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Report</h1>
       <p className="mt-1 text-sm text-zinc-500">Clicks on tracked links in approved replies. Reload to update.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading clicks...</p>}>
         <Stats />
       </Suspense>
     </main>
+    </>
   );
 }
 
@@ -46,7 +47,7 @@ async function Stats() {
         <h2 className="text-lg font-medium">By label</h2>
         <Table
           head={["Label", "Clicks"]}
-          rows={stats.byLabel.map((r) => [r.label, r.clicks])}
+          rows={stats.byLabel.map((r) => [labelName(r.label), r.clicks])}
           empty="No clicks yet. Approve a buy reply, then open its link."
         />
       </section>

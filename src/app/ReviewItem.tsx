@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CommentListItem } from "@/lib/comments";
 import { formatWait, type DraftingState } from "@/lib/drafting/state";
+import { Badge, LabelBadge, type BadgeTone } from "./ui/Badge";
+import { Button } from "./ui/Button";
+import { useNow } from "./ui/clock";
 
 async function post(url: string, body?: unknown): Promise<string | null> {
   const res = await fetch(url, {
@@ -46,10 +49,10 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{comment.authorName}</span>
         <span className="text-zinc-500">on {comment.postTitle}</span>
-        {comment.label && <span className="rounded bg-zinc-500/15 px-2 py-0.5 text-xs">{comment.label}</span>}
-        <span className={`rounded border px-2 py-0.5 text-xs ${drafting ? CHIP[drafting.state] : "border-zinc-300"}`}>
+        {comment.label && <LabelBadge label={comment.label} />}
+        <Badge tone={drafting ? CHIP[drafting.state] : "outline"}>
           {drafting && comment.status === "new" ? STATE_LABEL[drafting.state] : comment.status}
-        </span>
+        </Badge>
       </div>
       <p className="mt-2">{comment.text}</p>
 
@@ -89,7 +92,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
           {reply && !editing && (
             <>
               {reply.draftText && (
-                <Button disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
+                <Button variant="primary" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
                   Approve
                 </Button>
               )}
@@ -112,7 +115,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
           )}
           {reply && editing && (
             <>
-              <Button disabled={busy} onClick={() => run(`/api/replies/${reply.id}/edit`, { text })}>
+              <Button variant="primary" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/edit`, { text })}>
                 Save and approve
               </Button>
               <Button disabled={busy} onClick={() => setEditing(false)}>
@@ -133,11 +136,11 @@ const STATE_LABEL: Record<DraftingState["state"], string> = {
   waiting: "Waiting",
   needs_attention: "Needs attention",
 };
-const CHIP: Record<DraftingState["state"], string> = {
-  queued: "border-zinc-300",
-  drafting: "border-blue-400 text-blue-700",
-  waiting: "border-amber-400 text-amber-700",
-  needs_attention: "border-red-400 text-red-700",
+const CHIP: Record<DraftingState["state"], BadgeTone> = {
+  queued: "outline",
+  drafting: "blue",
+  waiting: "amber",
+  needs_attention: "red",
 };
 
 function DraftingLine({ drafting }: { drafting: DraftingState }) {
@@ -164,32 +167,6 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
       {when}
     </p>
   );
-}
-
-// One shared one-second clock for every countdown on the page. 0 on the
-// server and during hydration, so server and client HTML match.
-let clockNow = 0;
-let clockTimer: ReturnType<typeof setInterval> | null = null;
-const clockListeners = new Set<() => void>();
-function subscribeClock(listener: () => void) {
-  clockListeners.add(listener);
-  if (!clockTimer) {
-    clockNow = Date.now();
-    clockTimer = setInterval(() => {
-      clockNow = Date.now();
-      clockListeners.forEach((l) => l());
-    }, 1000);
-  }
-  return () => {
-    clockListeners.delete(listener);
-    if (!clockListeners.size && clockTimer) {
-      clearInterval(clockTimer);
-      clockTimer = null;
-    }
-  };
-}
-function useNow(): number {
-  return useSyncExternalStore(subscribeClock, () => clockNow, () => 0);
 }
 
 // Draft placeholders show as a chip. In approved replies, our own short links
@@ -219,14 +196,5 @@ function ReplyText({ text, linkBase, clickable }: { text: string; linkBase: stri
         return <span key={i}>{part}</span>;
       })}
     </>
-  );
-}
-
-function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      {...props}
-      className="rounded border border-zinc-400 px-3 py-1 hover:bg-zinc-500/10 disabled:opacity-50"
-    />
   );
 }

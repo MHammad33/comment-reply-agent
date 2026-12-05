@@ -4,26 +4,22 @@ import { listComments, listPostOptions, type CommentListItem } from "@/lib/comme
 import { appBaseUrl } from "@/lib/links";
 import { buildInbox, collapsedLabel, summaryParts, type InboxSection } from "@/lib/inbox";
 import { ReviewItem } from "./ReviewItem";
-import { LiveUpdates } from "./LiveUpdates";
 import { AddCommentForm } from "./AddCommentForm";
-import { Nav } from "./Nav";
+import { AppHeader } from "./ui/AppHeader";
 import { errInfo, logger } from "@/lib/log";
 
 export default function Home() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-10">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-2xl font-semibold">Comment Reply Agent</h1>
-        <Nav current="/" />
-      </div>
-      <div className="mt-1 flex items-center justify-between">
-        <p className="text-sm text-zinc-500">Review AI drafted replies for Brewline</p>
-        <LiveUpdates />
-      </div>
+    <>
+    <AppHeader current="/" />
+    <main className="mx-auto w-full max-w-3xl px-6 py-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Inbox</h1>
+      <p className="mt-1 text-sm text-muted">Review AI drafted replies for Brewline</p>
       <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading comments...</p>}>
         <CommentList />
       </Suspense>
     </main>
+    </>
   );
 }
 

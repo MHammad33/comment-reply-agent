@@ -6,19 +6,19 @@ import { describeVisitorSettings, resolveLlmConfig } from "@/lib/ai/config";
 import { PROVIDERS } from "@/lib/ai/providers";
 import { dailyCap, serverKeyCallsToday } from "@/lib/ai/usageCap";
 import { BrandForm, LlmForm } from "./forms";
-import { Nav } from "../Nav";
+import { AppHeader } from "../ui/AppHeader";
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-10">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <Nav current="/settings" />
-      </div>
+    <>
+    <AppHeader current="/settings" />
+    <main className="mx-auto w-full max-w-3xl px-6 py-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading settings...</p>}>
         <SettingsContent />
       </Suspense>
     </main>
+    </>
   );
 }
 
