@@ -43,7 +43,7 @@ export async function importVideoComments(
     const post = await Post.findOneAndUpdate(
       { platform: "youtube", externalId: video.id },
       {
-        $set: { title: video.title, url: videoUrl(video.id) },
+        $set: { title: video.title, url: videoUrl(video.id), channelId: video.channelId },
         $setOnInsert: { brandId: brand.id, platform: "youtube", externalId: video.id },
       },
       { upsert: true, returnDocument: "after" },

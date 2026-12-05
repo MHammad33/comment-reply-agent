@@ -8,6 +8,10 @@ const postSchema = new Schema(
     externalId: { type: String, required: true },
     title: { type: String, required: true },
     url: { type: String, required: true },
+    // The YouTube channel the video belongs to, saved on import. Replies are
+    // posted only when it is the connected channel. Null on sandbox posts and
+    // on videos imported before Day 6 (those are never posted to).
+    channelId: { type: String, default: null },
   },
   { timestamps: true },
 );

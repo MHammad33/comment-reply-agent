@@ -39,7 +39,7 @@ describe("importVideoComments", () => {
       skipped: { own_channel: 1, empty: 1, too_long: 0 },
     });
     const post = await Post.findOne({ platform: "youtube", externalId: VIDEO.id }).lean();
-    expect(post).toMatchObject({ title: VIDEO.title, url: `https://www.youtube.com/watch?v=${VIDEO.id}` });
+    expect(post).toMatchObject({ title: VIDEO.title, url: `https://www.youtube.com/watch?v=${VIDEO.id}`, channelId: "UC_owner" });
 
     const comments = await Comment.find({ platform: "youtube" }).lean();
     expect(comments.map((c) => c.externalId).sort()).toEqual(["c2", "c3", "c5"]);
