@@ -277,3 +277,53 @@ Issue: #12 (stays open for part B). Branch: `feat/12-day5-drafting-engine`. Desi
 ### Not verified
 - The rate-limit timing fix against real Groq: the daily cap was reached first. Covered by the integration test. Recheck after 05:00 with a burst of `npm run draft`.
 - `/api/jobs/draft` with the right secret on a real server (integration test only). Wired up with Cloud Scheduler on Day 7.
+
+## Day 5 (part B): Sat Dec 5, 2026. Brand facts, `other` label, risky-claim flags, buyer-first inbox
+
+Issue: #12 (closed by this PR). Branch: `feat/12-day5-trust-inbox`. Design: `docs/day-5-drafting-trust-inbox/design.md`.
+
+**Done when: on the seeded comments, drafts that invent a fact go from 6 of 25 to at most 1, with 0 sign-off misses, and the inbox opens with the buyers.** Partly met. Invented facts went from 6 of 25 to 2 of 29 (one clear, one borderline), so the "at most 1" target is missed by one. Sign-off misses are 0, and the inbox is buyer-first.
+
+### What got done
+- **Brand facts.** One textarea in Settings, one fact per line, up to 3,000 characters. The prompt gives the model only those facts and the post title. For anything else it says the team will check, and it never offers refunds, replacements or discounts that are not written down. The seed has 11 made-up Brewline facts that answer some seeded questions and on purpose leave others open (noise, S1 hopper fit, bulk pricing, water temperature).
+- **`other` label** for praise, thanks and chat: a one-line thank-you or no reply. Praise with buying intent stays a buyer.
+- **Risky-claim flags.** Plain rules on the model's own words mark `refund`, `discount`, `price`, `shipping`, `availability` and `promise`. Saved on the draft and shown as an amber "Check: ..." line. Approving still works.
+- **Buyer-first inbox.** "7 buyers waiting · oldest 4 min · 12 complaints · 48 questions", then Buyers, Complaints, Questions, Other, Being drafted, longest waiting first. Waiting counts from arrival in the inbox (`createdAt`). Spam and Done are collapsed.
+
+### Decisions and why
+- Flags from keyword rules, not a second LLM call: free, instant, testable, and no extra rate-limit pressure. They say "this draft talks about X", not "X is wrong".
+- Flags come from the model's words before the sign-off, so a brand's sign-off never trips a rule.
+- Facts are required when the brand is saved, so an update that leaves them out gets a 400 instead of erasing them.
+
+### Problems hit and fixes
+- The dev server kept the old Reply schema after `flags` was added (models are cached across hot reloads), so Mongoose silently dropped the field. Restarting fixed it. Tests and production start fresh.
+- Real Groq drafts showed rule gaps: "The holiday sale runs..." missed `discount`, "no price adjustments" missed `refund`, and four soft promises ("let me check with the team and get back to you", "we'll see what we can do") missed `promise`. All are now test cases.
+
+### Measured numbers
+Re-seed, then `npm run draft` on Groq (`openai/gpt-oss-20b`, server key, brand facts on). 45 comments due: the 36 seeded ones and 9 YouTube comments the daily cap held back on Friday.
+
+| | Day 2 (no facts) | Day 5 (facts, `other`, flags) |
+|---|---|---|
+| Seeded comments drafted | 31 | 36 (32 + 4 praise) |
+| Drafts with text | 25 | 29 (7 spam with none) |
+| Drafts with invented facts | 6 of 25 | **2 of 29** |
+| Sign-off exact | not measured (Day 4: 47 of 49) | **29 of 29** |
+| Labels matching my intent | 31 of 31 | 35 of 36 |
+| Latency avg / median / p95 | 717 / 721 / 1052 ms (1 call at a time, 7 a minute) | 4149 / 2543 / 10474 ms (as fast as Groq allows) |
+
+- **The two invented facts:** "about setting 6–8 on a Burr Grinder S2" for a V60 (the facts give 31 settings, not which one), and "We don't have a combo price" (the facts say nothing about combos). The flags caught the second (`price`) but not the first.
+- **Facts used correctly:** espresso (not fine enough), black and white colors, shipping to Canada within 2 business days, 25% off gift bundles until Dec 31, no code needed, no gift wrap but a gift note, sale not stacking with loyalty points, 30-day refund for unused items.
+- **Label miss:** "Want to get this as a gift for my dad. Can you do gift wrapping?" became `question`. My intent was `wants_to_buy`.
+- **`other`:** 4 of 36 (11%), all four praise comments. "Love this. Is the V60 bundle still available?" stayed a buyer.
+- **Flags:** 19 of 29 drafts flagged: promise 9, refund 3, discount 3, shipping 2, availability 2, price 2. Most promises are "I'll check with the team", the honest answer when the facts don't cover a question, but someone has to follow up.
+- **Drafting run:** 45 drafted in 3 min 22 s, with 4 rate limits all retried by themselves. The runs now report "provider paused, waiting 1 s", and each retry is scheduled after its failure, so **the Day 5 part A timing fix is confirmed on real Groq** (part A's real run had 15 rate limits).
+
+### Quality issues seen (not fixed here)
+- Two buyer drafts are only a link: bulk pricing for a cafe, and "which kettle is that?" even though the kettle is in the facts.
+- Over-cautious: "What water temperature for light roasts?" got only "I'll check with the team". General brewing advice is not a brand fact, but the rule now reads that way to the model.
+- "A Chemex usually needs a slightly higher coffee-to-water ratio" is shaky general advice, not counted as an invented brand fact.
+
+### Follow-ups
+- A verifier step (second call or rules against the fact list) to catch specs like "setting 6–8" that keyword flags can't see.
+- Let the model give general brewing advice while keeping brand facts strict.
+- Buyer replies should answer the question and add the link, not replace the answer with it.

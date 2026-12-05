@@ -15,6 +15,7 @@ import {
   type Platform,
   type ProviderId,
   type ReplyStatus,
+  type RiskFlag,
 } from "@/models";
 
 export type ReplyView = {
@@ -22,6 +23,7 @@ export type ReplyView = {
   draftText: string | null;
   finalText: string | null;
   reason: string;
+  flags: RiskFlag[];
   status: ReplyStatus;
   provider: ProviderId;
   model: string;
@@ -41,6 +43,9 @@ export type CommentListItem = {
   // Queued, drafting, waiting or needs attention. Null once drafted and idle.
   drafting: DraftingState | null;
   publishedAt: string;
+  // When it reached the inbox (inbox "waiting" counts from here) and last changed.
+  createdAt: string;
+  updatedAt: string;
   reply: ReplyView | null;
 };
 
@@ -84,12 +89,15 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
         paused,
       ),
       publishedAt: c.publishedAt.toISOString(),
+      createdAt: c.createdAt.toISOString(),
+      updatedAt: c.updatedAt.toISOString(),
       reply: r
         ? {
             id: String(r._id),
             draftText: r.draftText ?? null,
             finalText: r.finalText ?? null,
             reason: r.reason ?? "",
+            flags: (r.flags ?? []) as RiskFlag[],
             status: r.status,
             provider: r.provider,
             model: r.model,

@@ -7,12 +7,15 @@ export type BrandSettings = {
   id: string;
   name: string;
   voice: string;
+  facts: string;
   signOff: string;
   productUrl: string;
 };
 
 export const brandUpdateSchema = z.object({
   voice: z.string().trim().min(10).max(2000),
+  // Empty is allowed: the model then confirms nothing and says the team will check.
+  facts: z.string().trim().max(3000),
   signOff: z.string().trim().max(100),
   // Where tracked links redirect. Only http(s), so a link can never become javascript: or similar.
   productUrl: z
@@ -40,6 +43,7 @@ export async function getBrand(): Promise<BrandSettings> {
     id: String(brand._id),
     name: brand.name,
     voice: brand.voice,
+    facts: brand.facts ?? "",
     signOff: brand.signOff ?? "",
     productUrl: brand.productUrl ?? "",
   };

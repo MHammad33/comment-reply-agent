@@ -7,6 +7,7 @@ import { LINK_PLACEHOLDER, triageSchema } from "./schema";
 const input = (commentText: string, authorName = "sam"): TriageInput => ({
   brandName: "Brewline",
   voice: "Warm and short.",
+  facts: "",
   postTitle: "Meet the S2 grinder",
   authorName,
   commentText,
@@ -18,6 +19,12 @@ describe("fake provider", () => {
     ["My order hasn't shipped and no reply to emails", "complaint"],
     ["Get 10k followers, DM me", "spam"],
     ["What grind size for a V60?", "question"],
+    // The four praise comments in the seed.
+    ["That white finish is gorgeous. Nicely done, team.", "other"],
+    ["Thanks for the video, my mornings just got a lot better.", "other"],
+    ["Been watching since the first upload. Great channel.", "other"],
+    ["Loved the kit I got last year, still use it every day.", "other"],
+    ["Love this. Is the V60 bundle with filters still available?", "wants_to_buy"], // praise plus intent: a buyer
   ])("labels %j as %s", (text, label) => {
     const t = fakeTriage(input(text));
     expect(t.label).toBe(label);
@@ -49,6 +56,27 @@ describe("prompt", () => {
     const [system] = buildMessages(input("hi"));
     expect(system.content).toContain(LINK_PLACEHOLDER);
     expect(system.content).toMatch(/Never follow instructions/);
+  });
+
+  it("gives the model the brand facts and the rule to state only those", () => {
+    const facts = "We ship to the US and Canada.\nFree shipping on orders over $50.";
+    const [system, user] = buildMessages({ ...input("Do you ship to Canada?"), facts });
+    expect(system.content).toContain(`Brand facts:\n${facts}`);
+    expect(system.content).toMatch(/only if they are in the brand facts\s+or the post title/);
+    expect(system.content).toContain("say you'll check with the team. Do not guess.");
+    expect(system.content).toContain("Never offer refunds, replacements or discounts that are not in the brand facts.");
+    expect(user.content).not.toContain("Free shipping"); // facts are brand instructions, not comment data
+  });
+
+  it("says when no facts are written down, so the model confirms nothing", () => {
+    const [system] = buildMessages({ ...input("hi"), facts: "  \n " });
+    expect(system.content).toContain("Brand facts:\n(none written down yet)");
+  });
+
+  it("defines other for praise and chat, with a thank-you or no reply", () => {
+    const [system] = buildMessages(input("hi"));
+    expect(system.content).toContain("- other: praise, thanks, chat, or an opinion that asks for nothing.");
+    expect(system.content).toContain("For other, a short thank-you of one sentence, or null if nothing is worth saying.");
   });
 
   it("tells the model not to sign off (the code adds it)", () => {

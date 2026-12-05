@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { brandUpdateSchema, isHttpUrl } from "./brand";
 
-const base = { voice: "Warm and short, coffee friendly.", signOff: "- Team" };
+const base = { voice: "Warm and short, coffee friendly.", facts: "", signOff: "- Team" };
 
 describe("product URL", () => {
   it.each(["https://example.com/shop", "http://localhost:3000/x"])("accepts %s", (url) => {

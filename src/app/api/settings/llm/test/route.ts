@@ -9,6 +9,7 @@ export async function POST() {
     const result = await triageComment(config, {
       brandName: "Test",
       voice: "Short and friendly.",
+      facts: "",
       postTitle: "Connection test",
       authorName: "tester",
       commentText: "Do you ship to Canada?",

@@ -19,12 +19,15 @@ const RULES: [Label, RegExp][] = [
     "wants_to_buy",
     /\b(take my money|where can i buy|bulk pricing|to my cart|i'll take|want to get this|still available|combo price|want the same one)\b/i,
   ],
+  // Last, so "Love this. Is it still available?" stays a buyer.
+  ["other", /\b(love this|loved|thanks for the video|great video|great channel|nicely done|so helpful|gorgeous)\b/i],
 ];
 
 const REPLIES: Record<Exclude<Label, "spam">, string> = {
   question: "Thanks for asking! Our team will follow up with the details shortly.",
   complaint: "Sorry about this. Please DM us your order number and we will make it right.",
   wants_to_buy: `Great choice! You can get it here: ${LINK_PLACEHOLDER}`,
+  other: "Thank you, glad you enjoyed it!",
 };
 
 // FAKE_LLM_FAIL makes every fake call fail, to try the retry paths without a

@@ -74,11 +74,11 @@ async function SettingsContent() {
       </section>
 
       <section>
-        <h2 className="text-lg font-medium">Brand voice: {brand.name}</h2>
+        <h2 className="text-lg font-medium">Brand voice and facts: {brand.name}</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          Voice changes apply to new drafts. Use Regenerate on a comment to redraft it. A new product URL applies to links created after you save.
+          Voice and fact changes apply to new drafts. Use Regenerate on a comment to redraft it. A new product URL applies to links created after you save.
         </p>
-        <BrandForm voice={brand.voice} signOff={brand.signOff} productUrl={brand.productUrl} />
+        <BrandForm voice={brand.voice} facts={brand.facts} signOff={brand.signOff} productUrl={brand.productUrl} />
       </section>
     </div>
   );
