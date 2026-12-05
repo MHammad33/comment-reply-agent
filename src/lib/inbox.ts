@@ -115,3 +115,38 @@ export function summaryParts(s: InboxSummary): string[] {
 export function collapsedLabel(id: SectionId, count: number): string {
   return id === "spam" ? `${count} spam hidden, show` : `${count} done, show`;
 }
+
+// Calmer inbox: how much of each section shows at first.
+// Buyers and complaints are the work that matters: always shown in full.
+// Longer sections show the longest-waiting few, the rest behind "Show N more".
+export const FIRST_SHOWN = 3;
+
+export function shownAtFirst(id: SectionId, count: number): number {
+  return id === "buyers" ? count : Math.min(count, FIRST_SHOWN);
+}
+
+const NOUN: Record<SectionId, [string, string]> = {
+  buyers: ["buyer", "buyers"],
+  complaints: ["complaint", "complaints"],
+  questions: ["question", "questions"],
+  other: ["comment", "comments"],
+  drafting: ["comment", "comments"],
+  spam: ["spam comment", "spam comments"],
+  done: ["reply", "replies"],
+};
+
+// "Show 44 more questions".
+export function moreLabel(id: SectionId, hidden: number): string {
+  const [one, many] = NOUN[id];
+  return `Show ${hidden} more ${hidden === 1 ? one : many}`;
+}
+
+// The label badge repeats the section title, except where sections mix labels.
+export function showsLabelBadge(id: SectionId): boolean {
+  return id === "done";
+}
+
+// Show "on <post>" only when it changes from the card above.
+export function postTitleChanges(titles: string[]): boolean[] {
+  return titles.map((t, i) => i === 0 || t !== titles[i - 1]);
+}

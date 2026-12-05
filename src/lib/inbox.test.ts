@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { buildInbox, collapsedLabel, formatAge, summaryParts, type InboxComment } from "./inbox";
+import {
+  FIRST_SHOWN,
+  buildInbox,
+  collapsedLabel,
+  formatAge,
+  moreLabel,
+  postTitleChanges,
+  shownAtFirst,
+  showsLabelBadge,
+  summaryParts,
+  type InboxComment,
+} from "./inbox";
 
 const NOW = new Date("2026-12-05T12:00:00Z");
 const minAgo = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
@@ -73,5 +84,32 @@ describe("collapsedLabel", () => {
   it("reads like the design", () => {
     expect(collapsedLabel("spam", 12)).toBe("12 spam hidden, show");
     expect(collapsedLabel("done", 40)).toBe("40 done, show");
+  });
+});
+
+describe("calmer inbox", () => {
+  it("shows buyers in full, the first 3 of anything else", () => {
+    expect(shownAtFirst("buyers", 30)).toBe(30);
+    expect(shownAtFirst("complaints", 12)).toBe(3);
+    expect(shownAtFirst("questions", 49)).toBe(FIRST_SHOWN);
+    expect(shownAtFirst("other", 3)).toBe(3);
+    expect(shownAtFirst("drafting", 40)).toBe(3);
+  });
+
+  it("says how many more, in the section's own words", () => {
+    expect(moreLabel("questions", 44)).toBe("Show 44 more questions");
+    expect(moreLabel("questions", 1)).toBe("Show 1 more question");
+    expect(moreLabel("other", 2)).toBe("Show 2 more comments");
+  });
+
+  it("shows the label badge only where sections mix labels", () => {
+    expect(showsLabelBadge("buyers")).toBe(false);
+    expect(showsLabelBadge("spam")).toBe(false);
+    expect(showsLabelBadge("done")).toBe(true);
+  });
+
+  it("shows the post title only when it changes from the card above", () => {
+    expect(postTitleChanges(["A", "A", "B", "B", "A"])).toEqual([true, false, true, false, true]);
+    expect(postTitleChanges([])).toEqual([]);
   });
 });

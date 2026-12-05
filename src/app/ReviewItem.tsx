@@ -23,11 +23,24 @@ async function post(url: string, body?: unknown): Promise<string | null> {
 }
 
 // linkBase is APP_BASE_URL from the server: only our own short links become clickable.
-export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; linkBase: string }) {
+// showLabel / showPost: the inbox hides the label badge inside its own section,
+// and the post title when it is the same as the card above.
+export function ReviewItem({
+  comment,
+  linkBase,
+  showLabel = true,
+  showPost = true,
+}: {
+  comment: CommentListItem;
+  linkBase: string;
+  showLabel?: boolean;
+  showPost?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [showWhy, setShowWhy] = useState(false);
   const reply = comment.reply;
   const [text, setText] = useState(reply?.draftText ?? "");
 
@@ -60,30 +73,30 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
   const decided = reply?.status === "approved" || reply?.status === "edited";
 
   return (
-    <li className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+    <li className="px-4 py-4">
       <div className="flex items-start gap-3">
         <Avatar name={comment.authorName} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span className="font-semibold">{comment.authorName}</span>
             <TimeAgo iso={comment.createdAt} className="text-xs text-muted" />
-            {comment.label && <LabelBadge label={comment.label} />}
+            {showLabel && comment.label && <LabelBadge label={comment.label} />}
             {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
           </div>
-          <div className="truncate text-xs text-muted">on {comment.postTitle}</div>
+          {showPost && <div className="truncate text-xs text-muted">on {comment.postTitle}</div>}
           <p className="mt-2 whitespace-pre-line break-words">{comment.text}</p>
 
           {drafting && <DraftingLine drafting={drafting} />}
 
           {reply && (
             <div
-              className={`mt-3 rounded-lg border p-3 text-sm ${
-                decided
-                  ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/20 dark:bg-emerald-500/5"
-                  : "border-border bg-zinc-50 dark:bg-zinc-800/40"
+              className={`mt-3 border-l-2 pl-3 text-sm ${
+                decided ? "border-emerald-400 dark:border-emerald-500/60" : "border-zinc-300 dark:border-zinc-600"
               }`}
             >
-              <div className="mb-1 text-xs font-medium text-muted">{decided ? (reply.status === "edited" ? "Your edited reply" : "Approved reply") : "Suggested reply"}</div>
+              {decided && (
+                <div className="mb-1 text-xs font-medium text-muted">{reply.status === "edited" ? "Your edited reply" : "Approved reply"}</div>
+              )}
               {editing ? (
                 <textarea
                   className="w-full rounded-md border border-border bg-surface p-2 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-400/30"
@@ -101,17 +114,31 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
                   )}
                 </p>
               )}
-              {reply.status === "draft" && reply.flags.length > 0 && !editing && (
-                <p
-                  className="mt-2 font-medium text-amber-800 dark:text-amber-300"
-                  title="The draft talks about these. Check them against your facts before approving."
-                >
-                  Check: {reply.flags.join(", ")}
+              {((reply.status === "draft" && reply.flags.length > 0 && !editing) || reply.reason) && (
+                <p className="mt-1.5 text-xs text-muted">
+                  {reply.status === "draft" && reply.flags.length > 0 && !editing && (
+                    <span
+                      className="font-medium text-amber-700 dark:text-amber-300"
+                      title="The draft talks about these. Check them against your facts before approving."
+                    >
+                      Check {reply.flags.join(", ")}
+                      {reply.reason && <span className="text-muted"> · </span>}
+                    </span>
+                  )}
+                  {reply.reason && (
+                  <button
+                    type="button"
+                    className="underline-offset-2 hover:text-foreground hover:underline"
+                    aria-expanded={showWhy}
+                    title={`Drafted by ${reply.provider} in ${reply.latencyMs} ms`}
+                    onClick={() => setShowWhy((v) => !v)}
+                  >
+                    {showWhy ? "Hide why" : "Why?"}
+                  </button>
+                  )}
+                  {reply.reason && showWhy && <span> {reply.reason}</span>}
                 </p>
               )}
-              <p className="mt-2 text-xs text-muted">
-                Why: {reply.reason} <span className="whitespace-nowrap">({reply.provider}, {reply.latencyMs} ms)</span>
-              </p>
             </div>
           )}
 
@@ -120,7 +147,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
       )}
 
       {undecided && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {!reply && drafting?.state === "needs_attention" && (
             <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
               Draft reply
@@ -134,6 +161,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
                 </Button>
               )}
               <Button
+                variant="ghost"
                 disabled={busy}
                 onClick={() => {
                   setText(reply.draftText ?? "");
@@ -142,10 +170,10 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
               >
                 Edit
               </Button>
-              <Button disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
+              <Button variant="ghost" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
                 Reject
               </Button>
-              <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
+              <Button variant="ghost" disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
                 Regenerate
               </Button>
             </>
