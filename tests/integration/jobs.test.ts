@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { POST } from "@/app/api/jobs/draft/route";
+import { POST } from "@/app/api/jobs/tick/route";
 import { isJobAuthorized } from "@/lib/drafting/jobAuth";
 import { Comment } from "@/models";
 import { seedBrandAndPost, setupTestDb } from "./db";
@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 const call = (secret?: string) =>
-  POST(new Request("http://localhost/api/jobs/draft", { method: "POST", headers: secret ? { "x-job-secret": secret } : {} }));
+  POST(new Request("http://localhost/api/jobs/tick", { method: "POST", headers: secret ? { "x-job-secret": secret } : {} }));
 
 async function oneNewComment() {
   const { post } = await seedBrandAndPost();
@@ -23,7 +23,7 @@ async function oneNewComment() {
   });
 }
 
-describe("POST /api/jobs/draft", () => {
+describe("POST /api/jobs/tick", () => {
   it("is closed when JOB_SECRET is not set, whatever the header says", async () => {
     await oneNewComment();
     for (const header of [undefined, "", "anything"]) {
@@ -42,12 +42,17 @@ describe("POST /api/jobs/draft", () => {
     expect(await Comment.countDocuments({ status: "new" })).toBe(1);
   });
 
-  it("drafts due comments with the right secret and reports the run", async () => {
+  it("runs the tick with the right secret and reports it", async () => {
     process.env.JOB_SECRET = SECRET;
     await oneNewComment();
     const res = await call(SECRET);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ drafted: 1, failed: 0, pausedUntil: null, remaining: 0, badKey: false });
+    expect(await res.json()).toMatchObject({
+      imported: [],
+      posted: { posted: 0, failed: 0, notPostable: 0, waiting: 0 },
+      drafted: { drafted: 1, failed: 0, pausedUntil: null, remaining: 0, badKey: false },
+      errors: [],
+    });
     expect(await Comment.countDocuments({ status: "drafted" })).toBe(1);
   });
 });

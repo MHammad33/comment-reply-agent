@@ -12,6 +12,9 @@ const postSchema = new Schema(
     // posted only when it is the connected channel. Null on sandbox posts and
     // on videos imported before Day 6 (those are never posted to).
     channelId: { type: String, default: null },
+    // Last automatic import attempt of a watched video (src/lib/jobs/tick.ts).
+    // Stamped after failures too, so a quota error is not retried every minute.
+    lastImportedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
