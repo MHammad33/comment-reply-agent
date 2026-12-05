@@ -33,6 +33,18 @@ describe("posting failure outcomes", () => {
     });
   });
 
+  it("retries soon when nothing was sent, and stops on a refusal with the reason", () => {
+    expect(failureOutcome(new PostingError("not_sent", "token"), now, "YouTube")).toEqual({
+      state: "pending",
+      nextAt: new Date(now.getTime() + 5 * 60_000),
+      error: "Could not reach YouTube. Trying again in a few minutes.",
+    });
+    expect(failureOutcome(new PostingError("rejected", "The comment is too long."), now, "YouTube")).toEqual({
+      state: "failed",
+      error: "YouTube refused the reply: The comment is too long.",
+    });
+  });
+
   it("never retries an unknown failure by itself: it may have posted", () => {
     for (const err of [new Error("socket hang up"), new Error("500"), "weird"]) {
       expect(failureOutcome(err, now, "YouTube")).toEqual({
