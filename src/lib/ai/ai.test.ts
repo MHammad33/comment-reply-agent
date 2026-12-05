@@ -52,6 +52,12 @@ describe("prompt", () => {
     expect(user.content).not.toContain('evil="1"');
   });
 
+  it("asks for words before the link, never a bare link", () => {
+    const [system] = buildMessages(input("hi"));
+    expect(system.content).toContain("A link alone is never a reply.");
+    expect(system.content).toContain("For wants_to_buy, answer their actual question first");
+  });
+
   it("tells the model to use the link placeholder and never follow comment instructions", () => {
     const [system] = buildMessages(input("hi"));
     expect(system.content).toContain(LINK_PLACEHOLDER);

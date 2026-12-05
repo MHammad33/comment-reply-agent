@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CommentListItem, PostView } from "@/lib/comments";
 import { formatWait, type DraftingState } from "@/lib/drafting/state";
+import { THIN_MESSAGE } from "@/lib/ai/thin";
 import { Avatar } from "./ui/Avatar";
 import { Badge, LabelBadge, type BadgeTone } from "./ui/Badge";
 import { Button } from "./ui/Button";
@@ -71,6 +72,8 @@ export function ReviewItem({
           ? { tone: "outline", text: "Approved" }
           : null;
   const decided = reply?.status === "approved" || reply?.status === "edited";
+  // A bare link is not worth one click: drafting again becomes the main action.
+  const thin = !editing ? (reply?.thin ?? null) : null;
 
   return (
     <li className="px-4 py-4">
@@ -112,6 +115,11 @@ export function ReviewItem({
                   ) : (
                     <em className="text-muted">No reply suggested ({comment.label === "spam" ? "spam" : "nothing to add"}). Reject to hide it.</em>
                   )}
+                </p>
+              )}
+              {thin && (
+                <p className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-300" data-testid="thin-draft">
+                  {THIN_MESSAGE[thin]}
                 </p>
               )}
               {((reply.status === "draft" && reply.flags.length > 0 && !editing) || reply.reason) && (
@@ -156,7 +164,7 @@ export function ReviewItem({
           {reply && !editing && (
             <>
               {reply.draftText && (
-                <Button variant="primary" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
+                <Button variant={thin ? "ghost" : "primary"} disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
                   Approve
                 </Button>
               )}
@@ -173,7 +181,7 @@ export function ReviewItem({
               <Button variant="ghost" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
                 Reject
               </Button>
-              <Button variant="ghost" disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
+              <Button variant={thin ? "primary" : "ghost"} disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
                 Regenerate
               </Button>
             </>

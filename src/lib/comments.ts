@@ -6,7 +6,9 @@ import { notFound } from "@/lib/errors";
 import { resolveLlmConfig, serverProviderName } from "@/lib/ai/config";
 import { pauseKeyFor, pausedUntil } from "@/lib/drafting/lease";
 import { draftingState, type DraftingState } from "@/lib/drafting/state";
+import { thinDraft, type ThinDraft } from "@/lib/ai/thin";
 import {
+  Brand,
   Comment,
   Post,
   Reply,
@@ -25,6 +27,8 @@ export type ReplyView = {
   finalText: string | null;
   reason: string;
   flags: RiskFlag[];
+  // Only a link and the sign-off: approving would post a bare link.
+  thin: ThinDraft | null;
   status: ReplyStatus;
   provider: ProviderId;
   model: string;
@@ -69,11 +73,13 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
   const providerName = serverProviderName();
   const paused = await serverPause(now);
 
-  const [comments, posts, replies] = await Promise.all([
+  const [comments, posts, replies, brand] = await Promise.all([
     Comment.find().sort({ publishedAt: -1 }).lean(),
     Post.find({}, { title: 1 }).lean(),
     Reply.find().lean(),
+    Brand.findOne({}, { signOff: 1 }).sort({ createdAt: 1 }).lean(),
   ]);
+  const signOff = brand?.signOff ?? "";
   const titleById = new Map(posts.map((p) => [String(p._id), p.title]));
   const replyByComment = new Map(replies.map((r) => [String(r.commentId), r]));
 
@@ -111,6 +117,7 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
             finalText: r.finalText ?? null,
             reason: r.reason ?? "",
             flags: (r.flags ?? []) as RiskFlag[],
+            thin: r.status === "draft" ? thinDraft(r.draftText ?? null, signOff) : null,
             status: r.status,
             provider: r.provider,
             model: r.model,
