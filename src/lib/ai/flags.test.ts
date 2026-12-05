@@ -19,6 +19,11 @@ describe("riskFlags", () => {
     ["The holiday sale runs through December 31, 2026.", ["discount"]],
     ["Unfortunately we don’t offer price adjustments after a sale has begun.", ["refund", "discount", "price"]],
     ["Yes, we ship to Canada! Orders ship within 2 business days. Check out here: {{link}}", ["shipping"]],
+    // Real Groq promises from the Task 10 measurement that the first rule missed.
+    ["I’m sorry this happened. Let me check with the team and get back to you.", ["promise"]],
+    ["We’re sorry about the delay. Let’s look into your order and get back to you shortly.", ["promise"]],
+    ["Let us know the grind size, water temp and brew time you used and we’ll see what we can do.", ["promise"]],
+    ["Sorry you’re having trouble with the audio, let’s get this fixed for you.", ["promise"]],
     ["Use a medium-fine grind and 94 C water.", []],
     ["Grab it here: {{link}}", []],
   ])("%j -> %j", (text, flags) => {

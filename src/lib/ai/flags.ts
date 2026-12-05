@@ -16,6 +16,9 @@ const RULES: Record<RiskFlag, RegExp> = {
   promise: new RegExp(
     `\\b((we|i)(${A}ll| will) (get back|follow up|send|reach out|contact|confirm|check|let you know|look into|make (it|this|things) right|fix)` +
       `|(team|someone) will (get back|follow up|send|reach out|contact|confirm|check|let you know|look into)` +
+      // Also the softer forms Groq writes: "let me check", "let's look into", "get back to you".
+      `|(let me|let us|let${A}s) (check|look into|find out|get (this|it) fixed)` +
+      `|get back to you|see what we can do|get (this|it) fixed` +
       `|guarantee\\w*|promise\\w*)\\b`,
     "i",
   ),
