@@ -10,7 +10,7 @@ import { describeDrain, logRun } from "./drainReport";
 // Drafts every due "new" comment with the server's LLM settings, through the
 // same queue as the app: one at a time, waiting out provider rate limits.
 // --watch keeps running and drafts new or retry-due comments as they appear
-// (the local stand-in for the scheduler that calls /api/jobs/draft).
+// (the local stand-in for the scheduler that calls /api/jobs/tick).
 // Already drafted comments are never sent again.
 
 const HARD_MAX = 500; // safety net on attempts per run, whatever --limit says

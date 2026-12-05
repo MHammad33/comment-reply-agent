@@ -11,7 +11,7 @@ Every automatic path goes through the drafting queue (`draftPending`). Only the 
 | A | `npm run import:youtube` inserts comments as `new`, then drains the queue | owner, in a terminal | server key |
 | B | `npm run draft` drains the queue once; `--watch` keeps going | owner, in a terminal | server key |
 | C | "Add a test comment" form, its comment drafted first after the response | reviewer | server key |
-| D | `POST /api/jobs/draft` with `x-job-secret` (Cloud Scheduler, once deployed) | scheduler | server key |
+| D | `POST /api/jobs/tick` with `x-job-secret` (Cloud Scheduler, once deployed; `npm run worker` locally) | scheduler | server key |
 | E | "Draft reply" (Needs attention only) or "Regenerate" button | reviewer | reviewer's key cookie, else server key |
 
 ## Trace
@@ -29,8 +29,8 @@ C. Test comment form
 3. `src/app/api/comments/route.ts:15` `after(() => draftPending({ preferId, maxComments: 1 }))` -> step Q1. If `after()` is lost, the comment stays due for the next run.
 
 D. Job endpoint
-1. `src/app/api/jobs/draft/route.ts:12` `isJobAuthorized()`: 401 unless `JOB_SECRET` is set and the header matches
-2. `src/app/api/jobs/draft/route.ts:16` `draftPending({ maxMs: 50_000 })` -> step Q1 (`maxDuration = 60`)
+1. `src/app/api/jobs/tick/route.ts:13` `isJobAuthorized()`: 401 unless `JOB_SECRET` is set and the header matches
+2. `src/lib/jobs/tick.ts` `runTick()`: imports due watched videos, `postPending()`, then `draftPending({ maxMs: time left of 50 s })` -> step Q1 (`maxDuration = 60`)
 
 E. Buttons
 1. `src/app/ReviewItem.tsx:81` "Draft reply" or `:104` "Regenerate" -> `POST /api/comments/:id/draft`

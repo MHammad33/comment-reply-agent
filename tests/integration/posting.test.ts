@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { approveReply, editReply, rejectReply } from "@/lib/drafts";
 import { listComments } from "@/lib/comments";
 import { postPending, retryPosting, POST_LEASE_MS } from "@/lib/posting/queue";
 import { PostingError } from "@/lib/posting/outcome";
 import { sandboxAdapter, type PostingAdapter, type PostTarget } from "@/lib/posting/adapters";
-import { Comment, Reply } from "@/models";
+import { Brand, Comment, Post, Reply } from "@/models";
+import { OAuthError } from "@/lib/youtube/oauth";
+import { createYouTubeAdapter } from "@/lib/posting/youtube";
 import { draftedComment, seedBrandAndPost, setupTestDb } from "./db";
 
 setupTestDb();
@@ -170,5 +172,61 @@ describe("posting failures", () => {
     await postPending();
     await expect(retryPosting(replyId)).rejects.toMatchObject({ status: 409, message: "Already posted." });
     await expect(retryPosting("nope")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("posting to YouTube (stubbed Google)", () => {
+  const CONN = { clientId: "c", clientSecret: "s", refreshToken: "1//r", channelId: "UC_owner" };
+
+  async function youtubeReply(channelId: string | null) {
+    const { post, brand } = await seedBrandAndPost();
+    const video = await Post.create({
+      brandId: brand._id, platform: "youtube", externalId: "dQw4w9WgXcQ", title: "V60", url: "https://youtu.be/x", channelId,
+    });
+    const { replyId, comment } = await draftedComment(post._id);
+    await Comment.updateOne({ _id: comment._id }, { platform: "youtube", postId: video._id, externalId: "UgzABC" });
+    await approveReply(replyId);
+    return replyId;
+  }
+
+  const google = () =>
+    vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ id: "UgzABC.r1" }), { status: 200 }));
+
+  it("posts on the connected channel's own video, and links to the reply", async () => {
+    const replyId = await youtubeReply("UC_owner");
+    const fetchImpl = google();
+    const youtube = createYouTubeAdapter(CONN, fetchImpl, { get: async () => "tok" });
+
+    expect(await postPending({ adapters: { youtube } })).toMatchObject({ posted: 1 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]!.body)).snippet.parentId).toBe("UgzABC");
+    expect(await replyPost(replyId)).toMatchObject({
+      state: "posted",
+      platformReplyId: "UgzABC.r1",
+      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&lc=UgzABC.r1",
+    });
+  });
+
+  it("never calls YouTube for another channel's video, or one imported before channels were saved", async () => {
+    for (const channelId of ["UC_hoffmann", null]) {
+      const replyId = await youtubeReply(channelId);
+      const fetchImpl = google();
+      const youtube = createYouTubeAdapter(CONN, fetchImpl, { get: async () => "tok" });
+
+      expect(await postPending({ adapters: { youtube } })).toMatchObject({ notPostable: 1, posted: 0 });
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(await replyPost(replyId)).toMatchObject({ state: "not_postable", error: "This video isn't on your connected channel." });
+      await Promise.all([Comment.deleteMany({}), Reply.deleteMany({}), Post.deleteMany({}), Brand.deleteMany({})]);
+    }
+  });
+
+  it("an expired login stops with the reconnect message", async () => {
+    const replyId = await youtubeReply("UC_owner");
+    const youtube = createYouTubeAdapter(CONN, google(), { get: () => Promise.reject(new OAuthError("invalid_grant", "invalid_grant")) });
+    await postPending({ adapters: { youtube } });
+    expect(await replyPost(replyId)).toMatchObject({
+      state: "failed",
+      error: "YouTube login expired. Run npm run youtube:connect, then Retry posting.",
+    });
   });
 });

@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "import:youtube": "tsx scripts/import-youtube.ts"
+    "import:youtube": "tsx scripts/import-youtube.ts",
+    "youtube:connect": "tsx scripts/youtube-connect.ts",
+    "worker": "tsx scripts/worker.ts"
   },
   "dependencies": {
     "mongoose": "^9.13.2",

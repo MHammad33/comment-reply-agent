@@ -359,3 +359,26 @@ Re-seed, then `npm run draft` on Groq (`openai/gpt-oss-20b`, server key, brand f
 
 ### Follow-ups
 - The draft approved in the browser check said "$149" and "ships in 2 business days" (flagged price, shipping). Worth checking those against the brand facts before the demo.
+
+## Day 6 (PR D): Sat Dec 5, 2026. YouTube posting, owner login, automatic import
+**Done when: a new comment on a watched video on the connected channel is imported, drafted and shows in the inbox with no clicks, and approving it posts the reply on YouTube; a reply on someone else's video is never posted.** Met in tests with stubbed Google. Not yet run against real YouTube (needs the owner's channel and OAuth client).
+
+### What got done
+- **`npm run youtube:connect`.** Loopback OAuth on 127.0.0.1 with PKCE and state, scope `youtube.force-ssl`, offline access. Writes `YOUTUBE_REFRESH_TOKEN` and `YOUTUBE_CHANNEL_ID` to `.env.local` and prints only the channel name.
+- **Token helper** (`src/lib/youtube/oauth.ts`). Access tokens cached until a minute before expiry, one shared refresh, `invalid_grant` reported as an expired login. The refresh token never appears in an error.
+- **YouTube posting adapter** (`src/lib/posting/youtube.ts`). `comments.insert` with `parentId` and `textOriginal`. Google's errors map to the posting rules: quota waits for midnight Pacific, 429 uses `retry-after`, expired login and deleted comment stop with a plain message, 5xx and network errors stay "Not sure it was posted".
+- **Ownership guard.** Imports save the video's `channelId`. Before every attempt, a YouTube reply is checked against `YOUTUBE_CHANNEL_ID`; anything else is "not postable" and YouTube is never called. Videos imported before today have no channel and are never posted to.
+- **`POST /api/jobs/tick`** replaces `/api/jobs/draft`: import watched videos (every 5 minutes), post, then draft with the time left of 50 s. Each step in its own try. **`npm run worker`** runs the same tick every 60 s locally.
+
+### Decisions and why
+- Two failure kinds beyond the design table, both where the reply surely did not post: `not_sent` (no access token, retry in 5 min) and `rejected` (another 4xx, stop with YouTube's reason).
+- `lastImportedAt` is stamped after failed imports too, so a quota error costs one call per 5 minutes, not one a minute.
+- Watched videos are an env var, not a Settings field: the live app is public.
+- Tests clear every YouTube and OAuth env var, and the existing fetch guard fails any non-localhost call.
+
+### Measured numbers
+- 326 tests (294 after PR C). New: OAuth URL, code exchange, token cache and shared refresh, `.env.local` writer; adapter request shape and every error mapping; guard never calls YouTube for another channel or a pre-Day-6 video; tick order, 5-minute import gap, import failure not stopping posting or drafting.
+- Real worker, one tick on the dev database: started, no watched videos, nothing due.
+
+### Not verified
+- Real Google login, real `comments.insert`, and the Hoffmann video showing "not on your connected channel" in the app. Needs the owner's Desktop OAuth client, channel, video and a second account.

@@ -4,7 +4,7 @@ export type DrainOptions = Pick<DraftPendingOptions, "config" | "now"> & {
   // Stop after this many drafting attempts in total.
   maxComments?: number;
   // Keep going forever, checking every idleMs when nothing is due (local
-  // stand-in for the scheduler that calls /api/jobs/draft once deployed).
+  // stand-in for the scheduler that calls /api/jobs/tick once deployed).
   watch?: boolean;
   idleMs?: number;
   // Without watch: wait out a provider pause up to this long, else stop.

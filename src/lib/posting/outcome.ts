@@ -13,7 +13,11 @@ export type PostingErrorKind =
   // The platform login expired or was revoked.
   | "auth"
   // The comment was deleted, or comments are off.
-  | "gone";
+  | "gone"
+  // Nothing reached the platform (e.g. no access token): safe to retry soon.
+  | "not_sent"
+  // The platform refused this reply for another reason (it did not post).
+  | "rejected";
 
 export class PostingError extends Error {
   constructor(
@@ -32,6 +36,7 @@ export type FailureOutcome =
   | { state: "failed"; error: string };
 
 const RATE_LIMIT_WAIT_MS = 60_000;
+const NOT_SENT_WAIT_MS = 5 * 60_000;
 
 const hhmm = (d: Date) => d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 
@@ -53,6 +58,10 @@ export function failureOutcome(err: unknown, now: Date, platformName: string): F
       return { state: "failed", error: `${platformName} login expired. Run npm run youtube:connect, then Retry posting.` };
     case "gone":
       return { state: "failed", error: `The comment is gone from ${platformName}.` };
+    case "not_sent":
+      return { state: "pending", nextAt: new Date(now.getTime() + NOT_SENT_WAIT_MS), error: `Could not reach ${platformName}. Trying again in a few minutes.` };
+    case "rejected":
+      return { state: "failed", error: `${platformName} refused the reply: ${err.message}` };
   }
 }
 

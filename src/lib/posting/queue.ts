@@ -2,8 +2,8 @@ import { isValidObjectId, type Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { conflict, notFound } from "@/lib/errors";
 import { errInfo, logger } from "@/lib/log";
-import { Comment, Reply } from "@/models";
-import { defaultAdapters, type Adapters } from "./adapters";
+import { Comment, Post, Reply } from "@/models";
+import { defaultAdapters, type Adapters, type PostTarget } from "./adapters";
 import { failureOutcome } from "./outcome";
 
 // Posting queue: approved replies go out to the platform here, never inside
@@ -81,10 +81,31 @@ async function failAbandoned(now: Date): Promise<number> {
 async function postOne(reply: Claimed, adapters: Adapters, now: () => Date): Promise<keyof PostRun> {
   const replyId = String(reply._id);
   const comment = await Comment.findById(reply.commentId, { platform: 1, externalId: 1, postId: 1 }).lean();
+  const post = comment ? await Post.findById(comment.postId, { externalId: 1, channelId: 1 }).lean() : null;
   const adapter = comment ? adapters[comment.platform] : undefined;
-  const why = !comment ? "The comment no longer exists." : !reply.finalText ? "There is no reply text." : !adapter ? notPostableReason(comment.platform) : null;
+  const target: PostTarget | null =
+    comment && post && reply.finalText
+      ? {
+          replyId,
+          postId: String(comment.postId),
+          postExternalId: post.externalId,
+          postChannelId: post.channelId ?? null,
+          commentId: String(comment._id),
+          commentExternalId: comment.externalId,
+          text: reply.finalText,
+        }
+      : null;
+  const why = !comment
+    ? "The comment no longer exists."
+    : !post
+      ? "The post no longer exists."
+      : !reply.finalText
+        ? "There is no reply text."
+        : !adapter
+          ? notPostableReason(comment.platform)
+          : (adapter.cannotPost?.(target!) ?? null);
 
-  if (why || !comment || !adapter || !reply.finalText) {
+  if (why || !comment || !adapter || !target) {
     await Reply.updateOne(
       { _id: reply._id, "post.state": "posting" },
       { $set: { "post.state": "not_postable", "post.leaseUntil": null, "post.error": why } },
@@ -95,13 +116,7 @@ async function postOne(reply: Claimed, adapters: Adapters, now: () => Date): Pro
   }
 
   try {
-    const posted = await adapter.postReply({
-      replyId,
-      postId: String(comment.postId),
-      commentId: String(comment._id),
-      commentExternalId: comment.externalId,
-      text: reply.finalText,
-    });
+    const posted = await adapter.postReply(target);
     // No state filter: if a sweep marked it failed meanwhile, it did post after all.
     await Reply.updateOne(
       { _id: reply._id },
