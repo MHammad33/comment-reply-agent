@@ -19,7 +19,7 @@ export default function Home() {
           Comment as a customer on the sandbox post ↗
         </a>
       </div>
-      <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading comments...</p>}>
+      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading comments...</p>}>
         <CommentList />
       </Suspense>
     </main>
@@ -38,14 +38,14 @@ async function CommentList() {
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
-      <p className="mt-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+      <p className="mt-6 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
         Could not load comments. Is MongoDB running? Check MONGODB_URI in .env.local.
       </p>
     );
   }
 
   if (comments.length === 0) {
-    return <p className="mt-6 text-sm text-zinc-500">No comments yet. Run npm run seed.</p>;
+    return <p className="mt-6 text-sm text-muted">No comments yet. Run npm run seed.</p>;
   }
 
   // Buyers first, then complaints, questions, other; longest waiting first.
@@ -55,10 +55,20 @@ async function CommentList() {
 
   return (
     <>
-      <p className="mt-6 text-sm" data-testid="inbox-summary">
+      <p
+        className={`mt-6 rounded-xl border px-4 py-3 text-sm ${
+          summary.buyers
+            ? "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100"
+            : "border-border bg-surface"
+        }`}
+        data-testid="inbox-summary"
+      >
         <span className="font-semibold">{headline}</span>
         {rest.map((part) => (
-          <span key={part}> · {part}</span>
+          <span key={part} className={summary.buyers ? "" : "text-muted"}>
+            {" "}
+            · {part}
+          </span>
         ))}
       </p>
       {sections.map((s) => (
@@ -79,16 +89,21 @@ function Section({ section, linkBase }: { section: InboxSection<CommentListItem>
   // Spam and Done stay closed until asked for. <details> needs no client state.
   if (section.collapsed) {
     return (
-      <details className="mt-6" id={section.id}>
-        <summary className="cursor-pointer text-sm text-zinc-500">{collapsedLabel(section.id, section.items.length)}</summary>
+      <details className="group mt-8" id={section.id}>
+        <summary className="cursor-pointer select-none text-sm font-medium text-muted hover:text-foreground">
+          {collapsedLabel(section.id, section.items.length)}
+        </summary>
         {list}
       </details>
     );
   }
   return (
-    <section className="mt-6" id={section.id} aria-label={section.title}>
-      <h2 className="text-sm font-semibold">
-        {section.title} <span className="font-normal text-zinc-500">({section.items.length})</span>
+    <section className="mt-8" id={section.id} aria-label={section.title}>
+      <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
+        {section.title}
+        <span className="rounded-full bg-zinc-200/70 px-2 py-0.5 text-xs font-medium normal-case tracking-normal text-foreground dark:bg-zinc-800">
+          {section.items.length}
+        </span>
       </h2>
       {list}
     </section>

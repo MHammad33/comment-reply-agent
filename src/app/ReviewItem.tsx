@@ -4,10 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CommentListItem, PostView } from "@/lib/comments";
 import { formatWait, type DraftingState } from "@/lib/drafting/state";
+import { Avatar } from "./ui/Avatar";
 import { Badge, LabelBadge, type BadgeTone } from "./ui/Badge";
 import { Button } from "./ui/Button";
 import { useNow } from "./ui/clock";
 import { ReplyText } from "./ui/ReplyText";
+import { TimeAgo } from "./ui/TimeAgo";
 
 async function post(url: string, body?: unknown): Promise<string | null> {
   const res = await fetch(url, {
@@ -45,50 +47,80 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
   // A worker has it: a click would only get "Already drafting".
   const locked = busy || drafting?.state === "drafting";
 
+  // Status chip only while something is happening, or once it is decided.
+  // A plain drafted card has none; posting has its own line below.
+  const chip: { tone: BadgeTone; text: string } | null =
+    drafting && comment.status === "new"
+      ? { tone: CHIP[drafting.state], text: STATE_LABEL[drafting.state] }
+      : comment.status === "rejected"
+        ? { tone: "outline", text: "Rejected" }
+        : comment.status === "approved" && !reply?.post
+          ? { tone: "outline", text: "Approved" }
+          : null;
+  const decided = reply?.status === "approved" || reply?.status === "edited";
+
   return (
-    <li className="rounded border border-zinc-300 p-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">{comment.authorName}</span>
-        <span className="text-zinc-500">on {comment.postTitle}</span>
-        {comment.label && <LabelBadge label={comment.label} />}
-        <Badge tone={drafting ? CHIP[drafting.state] : "outline"}>
-          {drafting && comment.status === "new" ? STATE_LABEL[drafting.state] : comment.status}
-        </Badge>
-      </div>
-      <p className="mt-2">{comment.text}</p>
+    <li className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+      <div className="flex items-start gap-3">
+        <Avatar name={comment.authorName} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="font-semibold">{comment.authorName}</span>
+            <TimeAgo iso={comment.createdAt} className="text-xs text-muted" />
+            {comment.label && <LabelBadge label={comment.label} />}
+            {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
+          </div>
+          <div className="truncate text-xs text-muted">on {comment.postTitle}</div>
+          <p className="mt-2 whitespace-pre-line break-words">{comment.text}</p>
 
-      {drafting && <DraftingLine drafting={drafting} />}
+          {drafting && <DraftingLine drafting={drafting} />}
 
-      {reply && (
-        <div className="mt-3 border-l-4 border-zinc-300 pl-3 text-sm">
-          <p className="text-zinc-500">
-            Why: {reply.reason} <span className="text-xs">({reply.provider}, {reply.latencyMs} ms)</span>
-          </p>
-          {editing ? (
-            <textarea
-              className="mt-2 w-full rounded border border-zinc-400 bg-transparent p-2"
-              rows={3}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              aria-label="Reply text"
-            />
-          ) : (
-            <p className="mt-1">{shown ? <ReplyText text={shown} linkBase={linkBase} clickable={reply?.status === "approved" || reply?.status === "edited"} /> : <em className="text-zinc-500">No reply suggested ({comment.label === "spam" ? "spam" : "nothing to add"}). Reject to hide it.</em>}</p>
+          {reply && (
+            <div
+              className={`mt-3 rounded-lg border p-3 text-sm ${
+                decided
+                  ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/20 dark:bg-emerald-500/5"
+                  : "border-border bg-zinc-50 dark:bg-zinc-800/40"
+              }`}
+            >
+              <div className="mb-1 text-xs font-medium text-muted">{decided ? (reply.status === "edited" ? "Your edited reply" : "Approved reply") : "Suggested reply"}</div>
+              {editing ? (
+                <textarea
+                  className="w-full rounded-md border border-border bg-surface p-2 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-400/30"
+                  rows={3}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  aria-label="Reply text"
+                />
+              ) : (
+                <p className="whitespace-pre-line break-words">
+                  {shown ? (
+                    <ReplyText text={shown} linkBase={linkBase} clickable={decided} />
+                  ) : (
+                    <em className="text-muted">No reply suggested ({comment.label === "spam" ? "spam" : "nothing to add"}). Reject to hide it.</em>
+                  )}
+                </p>
+              )}
+              {reply.status === "draft" && reply.flags.length > 0 && !editing && (
+                <p
+                  className="mt-2 font-medium text-amber-800 dark:text-amber-300"
+                  title="The draft talks about these. Check them against your facts before approving."
+                >
+                  Check: {reply.flags.join(", ")}
+                </p>
+              )}
+              <p className="mt-2 text-xs text-muted">
+                Why: {reply.reason} <span className="whitespace-nowrap">({reply.provider}, {reply.latencyMs} ms)</span>
+              </p>
+            </div>
           )}
-          {reply.status === "draft" && reply.flags.length > 0 && !editing && (
-            <p className="mt-2 text-amber-700" title="The draft talks about these. Check them against your facts before approving.">
-              Check: {reply.flags.join(", ")}
-            </p>
-          )}
-        </div>
-      )}
 
       {reply?.post && (
         <PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />
       )}
 
       {undecided && (
-        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+        <div className="mt-3 flex flex-wrap gap-2">
           {!reply && drafting?.state === "needs_attention" && (
             <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
               Draft reply
@@ -130,7 +162,9 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
           )}
         </div>
       )}
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+        </div>
+      </div>
     </li>
   );
 }
@@ -151,10 +185,10 @@ const CHIP: Record<DraftingState["state"], BadgeTone> = {
 function DraftingLine({ drafting }: { drafting: DraftingState }) {
   const now = useNow();
   if (drafting.state === "needs_attention") {
-    return <p className="mt-2 text-sm text-red-700">Needs attention: {drafting.message}</p>;
+    return <p className="mt-2 text-sm text-red-700 dark:text-red-300">Needs attention: {drafting.message}</p>;
   }
   if (drafting.state !== "waiting") {
-    return <p className="mt-2 text-sm text-zinc-500">{drafting.message}</p>;
+    return <p className="mt-2 text-sm text-muted">{drafting.message}</p>;
   }
   const until = new Date(drafting.until);
   const left = until.getTime() - now;
@@ -167,7 +201,7 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
         ? `, retrying in ${left <= 60_000 ? "" : "about "}${formatWait(left)}`
         : `, resumes at ${until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   return (
-    <p className="mt-2 text-sm text-amber-700">
+    <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
       {drafting.message}
       {when}
     </p>
@@ -195,7 +229,7 @@ function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; o
       {waiting && (
         <>
           <Badge tone="amber">Waiting</Badge>
-          <span className="text-amber-700 dark:text-amber-300">{post.error}</span>
+          <span className="text-amber-800 dark:text-amber-300">{post.error}</span>
         </>
       )}
       {post.state === "failed" && (

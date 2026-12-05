@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "../ui/Button";
 
 type Provider = { id: string; name: string; defaultModel: string };
 type Current = { provider: string | null; model: string | null; keyHint: string | null };
@@ -16,8 +17,10 @@ async function send(url: string, method: string, body?: unknown) {
   return { ok: res.ok, data };
 }
 
-const input = "mt-1 w-full rounded border border-zinc-400 bg-transparent p-2";
-const button = "rounded border border-zinc-400 px-3 py-1 hover:bg-zinc-500/10 disabled:opacity-50";
+const input =
+  "mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-normal outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-400/30";
+const label = "block font-medium";
+const messageTone = (ok: boolean) => (ok ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300");
 
 export function LlmForm({ providers, current }: { providers: Provider[]; current: Current }) {
   const router = useRouter();
@@ -69,24 +72,24 @@ export function LlmForm({ providers, current }: { providers: Provider[]; current
     });
 
   return (
-    <div className="mt-4 space-y-3 text-sm">
-      <label className="block">
+    <div className="mt-4 space-y-4 text-sm">
+      <label className={label}>
         Provider
-        <select className={input} value={provider} onChange={(e) => setProvider(e.target.value)}>
+        <select className={`${input} select-chevron`} value={provider} onChange={(e) => setProvider(e.target.value)}>
           {providers.map((p) => (
-            <option key={p.id} value={p.id} className="text-black">
+            <option key={p.id} value={p.id}>
               {p.name}
             </option>
           ))}
         </select>
       </label>
-      <label className="block">
+      <label className={label}>
         Model (empty uses {selected.defaultModel})
         <input className={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder={selected.defaultModel} />
       </label>
       {provider !== "fake" && (
-        <label className="block">
-          API key {keyHint && <span className="text-zinc-500">(saved key {keyHint}, leave empty to keep it)</span>}
+        <label className={label}>
+          API key {keyHint && <span className="font-normal text-muted">(saved key {keyHint}, leave empty to keep it)</span>}
           <input
             className={input}
             type="password"
@@ -98,17 +101,17 @@ export function LlmForm({ providers, current }: { providers: Provider[]; current
         </label>
       )}
       <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={busy} onClick={save}>
+        <Button variant="primary" disabled={busy} onClick={save}>
           Save
-        </button>
-        <button className={button} disabled={busy} onClick={test}>
+        </Button>
+        <Button disabled={busy} onClick={test}>
           Test connection
-        </button>
-        <button className={button} disabled={busy || !current.provider} onClick={reset}>
+        </Button>
+        <Button variant="ghost" disabled={busy || !current.provider} onClick={reset}>
           Remove my settings
-        </button>
+        </Button>
       </div>
-      {message && <p className={message.ok ? "text-green-700" : "text-red-700"}>{message.text}</p>}
+      {message && <p className={messageTone(message.ok)}>{message.text}</p>}
     </div>
   );
 }
@@ -135,14 +138,14 @@ export function BrandForm(initial: BrandFields) {
   }
 
   return (
-    <div className="mt-4 space-y-3 text-sm">
-      <label className="block">
+    <div className="mt-4 space-y-4 text-sm">
+      <label className={label}>
         Voice
         <textarea className={input} rows={4} value={voice} onChange={(e) => setVoice(e.target.value)} />
       </label>
-      <label className="block">
+      <label className={label}>
         Brand facts{" "}
-        <span className="text-zinc-500">
+        <span className="font-normal text-muted">
           (one per line: products, prices, shipping, returns, sales. Drafts state only these and say the team will
           check anything else.)
         </span>
@@ -154,16 +157,16 @@ export function BrandForm(initial: BrandFields) {
           onChange={(e) => setFacts(e.target.value)}
           placeholder={"We ship to the US and Canada.\nFree shipping on orders over $50."}
         />
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs font-normal text-muted">
           {facts.length} / {FACTS_MAX}
         </span>
       </label>
-      <label className="block">
+      <label className={label}>
         Sign-off
         <input className={input} value={signOff} onChange={(e) => setSignOff(e.target.value)} />
       </label>
-      <label className="block">
-        Product URL <span className="text-zinc-500">(where tracked links in buy replies go)</span>
+      <label className={label}>
+        Product URL <span className="font-normal text-muted">(where tracked links in buy replies go)</span>
         <input
           className={input}
           type="url"
@@ -172,10 +175,10 @@ export function BrandForm(initial: BrandFields) {
           placeholder="https://example.com/shop"
         />
       </label>
-      <button className={button} disabled={busy} onClick={save}>
+      <Button variant="primary" disabled={busy} onClick={save}>
         Save brand
-      </button>
-      {message && <p className={message.ok ? "text-green-700" : "text-red-700"}>{message.text}</p>}
+      </Button>
+      {message && <p className={messageTone(message.ok)}>{message.text}</p>}
     </div>
   );
 }
