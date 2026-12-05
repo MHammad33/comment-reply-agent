@@ -56,7 +56,7 @@ export async function draftPending(opts: DraftPendingOptions = {}): Promise<Draf
     if (!lease) break;
 
     try {
-      await draftLeased(lease, config, now());
+      await draftLeased(lease, config, now);
       run.drafted += 1;
     } catch (err) {
       run.failed += 1; // draftLeased already saved and logged it

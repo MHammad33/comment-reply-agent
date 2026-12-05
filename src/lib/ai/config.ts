@@ -44,6 +44,12 @@ function serverProvider(): ProviderId {
   return isProviderId(p) ? p : "gemini";
 }
 
+// Name for messages about automatic drafting, which always uses the server's provider.
+export function serverProviderName(): string {
+  const id = serverProvider();
+  return id === "fake" ? "the fake provider" : PROVIDERS[id].name;
+}
+
 // Visitor key first, then the server key for that provider.
 export function resolveLlmConfig(visitor: VisitorSettings | null): LlmConfig {
   const provider = visitor?.provider ?? serverProvider();

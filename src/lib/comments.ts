@@ -3,6 +3,9 @@ import { isValidObjectId } from "mongoose";
 import { z } from "zod";
 import { connectDb } from "@/lib/db";
 import { notFound } from "@/lib/errors";
+import { resolveLlmConfig, serverProviderName } from "@/lib/ai/config";
+import { pauseKeyFor, pausedUntil } from "@/lib/drafting/lease";
+import { draftingState, type DraftingState } from "@/lib/drafting/state";
 import {
   Comment,
   Post,
@@ -35,14 +38,18 @@ export type CommentListItem = {
   status: CommentStatus;
   label: Label | null;
   lastError: string | null;
+  // Queued, drafting, waiting or needs attention. Null once drafted and idle.
+  drafting: DraftingState | null;
   publishedAt: string;
   reply: ReplyView | null;
 };
 
 // Newest first. Loads everything: fine for tens of comments.
 // At 10x, switch to cursor pagination on (postId, publishedAt).
-export async function listComments(): Promise<CommentListItem[]> {
+export async function listComments(now = new Date()): Promise<CommentListItem[]> {
   await connectDb();
+  const providerName = serverProviderName();
+  const paused = await serverPause(now);
 
   const [comments, posts, replies] = await Promise.all([
     Comment.find().sort({ publishedAt: -1 }).lean(),
@@ -64,6 +71,18 @@ export async function listComments(): Promise<CommentListItem[]> {
       status: c.status,
       label: (c.label ?? null) as Label | null,
       lastError: c.lastError ?? null,
+      drafting: draftingState(
+        {
+          status: c.status,
+          nextAttemptAt: c.nextAttemptAt ?? null,
+          leaseUntil: c.leaseUntil ?? null,
+          errorKind: c.errorKind ?? null,
+          lastError: c.lastError ?? null,
+        },
+        now,
+        providerName,
+        paused,
+      ),
       publishedAt: c.publishedAt.toISOString(),
       reply: r
         ? {
@@ -79,6 +98,17 @@ export async function listComments(): Promise<CommentListItem[]> {
         : null,
     };
   });
+}
+
+// When automatic drafting (server key) is paused by a rate or daily limit.
+async function serverPause(now: Date): Promise<Date | null> {
+  let key: string | null;
+  try {
+    key = pauseKeyFor(resolveLlmConfig(null));
+  } catch {
+    return null; // no server key: nothing drafts automatically, so nothing is paused
+  }
+  return key ? pausedUntil(key, now) : null;
 }
 
 export const newCommentSchema = z.object({

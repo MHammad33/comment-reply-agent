@@ -242,3 +242,38 @@ Video: "A Better 1 Cup V60 Technique" (`1oB1oDrDkHM`, James Hoffmann). Picked be
 - Draft script: back off and retry on 429 using the provider's "try again in" hint, instead of failing on the first try.
 - Labels: add a label for praise and chat, or let the model skip them.
 - Grounding and risky-claim flags: #6.
+
+## Day 5 (part A): Fri Dec 4, 2026. Drafting engine: queue, retries, sign-off, card states
+
+Issue: #12 (stays open for part B). Branch: `feat/12-day5-drafting-engine`. Design: `docs/day-5-drafting-trust-inbox/design.md`.
+
+**Done when: after an import, every comment gets a draft with nobody clicking a button or running `npm run draft`, rate limits show as waiting and clear by themselves, and no comment is left showing a raw provider error.** Met for the import path (real run below). After 05:00 tonight, nothing local drafts the 9 comments the daily cap held back until someone runs `npm run draft`. Once deployed, the scheduler calls `/api/jobs/draft` every minute (Day 7).
+
+### What got done
+- Sign-off added in code (`withSignOff`), not by the model. Strips a trailing copy whatever the dash, spacing or case, then adds it once.
+- Typed `ProviderError` with a kind (`rate_limited`, `daily_cap`, `provider_down`, `bad_output`, `bad_key`), a wait from the `retry-after` headers or Groq's "try again in" text, and a plain message. Raw provider text only goes to the log.
+- Drafting queue in MongoDB: `nextAttemptAt`, a 2 min `leaseUntil`, `errorKind`, `failures`. One atomic claim, so a comment is drafted once even with several workers. One shared `ProviderPause` per provider and key, checked by every process.
+- Retry rules: rate limits and the daily cap wait as asked and never count toward giving up. Outages back off 30 s, 2 min, 10 min, then stop. Bad output retries once. A rejected key stops at once.
+- Every source drafts through `draftPending`: the test form (after the response, its comment first), the YouTube import, `npm run draft` (now with `--watch`), and the new `POST /api/jobs/draft` for the scheduler, closed unless `x-job-secret` matches `JOB_SECRET`.
+- Card states on the review page: Queued, Drafting, Waiting (with a live countdown or "resumes at"), Needs attention (plain message and "Draft reply"). Derived from the queue fields, no new status.
+
+### Decisions and why
+- Queue in MongoDB, not a job service: the app already depends on it, the claim is one atomic update, and Cloud Scheduler plus one endpoint covers "retry with nobody on the page".
+- Automatic drafting uses the server key only. A visitor's key lives in their cookie, which a scheduler can't read.
+- Due comments show the shared pause as Waiting, not Queued. Found in the real check: 8 cards said "Queued for a draft" while drafting was paused for 7 hours.
+
+### Problems hit and fixes
+- Mongoose ran a schema default with `this` null during `bulkWrite` upserts, so the import silently inserted 0 comments. Fixed the default, and the import now fails loudly if `bulkWrite` reports validation errors.
+- **Real-run bug: rate-limit waits were timed from the claim, not the failure.** Groq answered 429 "try again in 1 s" after about 7 s of SDK retry, so the saved wait was already over and the shared pause never held. Every worker went straight into the next 429 (15 wasted calls in the run below). The clock is now read when the call fails. A regression test fails without the fix.
+- The drain loop would have failed the whole backlog on a bad key, one comment at a time. It now stops at the first one.
+
+### Measured numbers
+- Tests: 204 passed (175 after Task 3). Typecheck, lint, build: pass.
+- Sign-off on real Groq drafts: 14 of 14 exact before the queue work (was 43 of 48), 46 of 46 in the run below.
+- **Real import with the review page open:** 49 YouTube comments ("A Better 1 Cup V60 Technique") inserted and all 49 drafted in 6 min 4 s with no clicks. 15 transient 429s, all retried by themselves. 0 left in an error state, 0 Needs attention. Cards went Queued → Drafting → drafted live. Average draft latency 5.2 s (Groq queueing near the per-minute limit).
+- **Daily cap, live:** a later re-run hit our own 200-call cap. The run stopped with "paused until 05:00", the rest stayed queued, and the cards showed "Today's AI limit is reached, resumes at 05:00 AM".
+- Test form: a new comment drafted itself through Groq in 937 ms. Job endpoint: 401 without and with a wrong secret.
+
+### Not verified
+- The rate-limit timing fix against real Groq: the daily cap was reached first. Covered by the integration test. Recheck after 05:00 with a burst of `npm run draft`.
+- `/api/jobs/draft` with the right secret on a real server (integration test only). Wired up with Cloud Scheduler on Day 7.

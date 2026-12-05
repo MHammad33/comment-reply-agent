@@ -28,17 +28,23 @@ function assertId(id: string, what: string) {
 // The Draft and Regenerate buttons: label the comment and (re)draft its reply.
 // Allowed until a human decides. Takes the same lease as the drafting queue,
 // so a click never runs a second LLM call next to a background one.
-export async function processComment(commentId: string, config: LlmConfig, now = new Date()): Promise<ReplySummary> {
+export async function processComment(
+  commentId: string,
+  config: LlmConfig,
+  now: () => Date = () => new Date(),
+): Promise<ReplySummary> {
   assertId(commentId, "Comment");
   await connectDb();
-  const lease = await acquireLease(commentId, now);
+  const lease = await acquireLease(commentId, now());
   return draftLeased(lease, config, now);
 }
 
 // Drafts a comment this worker holds the lease on, then releases it.
 // On failure: saves a plain message and when to try again (schedule.ts),
 // pauses the shared provider key on a rate limit, and rethrows.
-export async function draftLeased(lease: Lease, config: LlmConfig, now = new Date()): Promise<ReplySummary> {
+// now is a clock, read again when a call fails: the call can take seconds
+// (the SDK's own retry), and "try again in 2 s" counts from the failure.
+export async function draftLeased(lease: Lease, config: LlmConfig, now: () => Date = () => new Date()): Promise<ReplySummary> {
   const { comment } = lease;
   const commentId = String(comment._id);
 
@@ -59,7 +65,7 @@ export async function draftLeased(lease: Lease, config: LlmConfig, now = new Dat
       commentText: comment.text,
     });
   } catch (err) {
-    await recordFailure(lease, config, err, now);
+    await recordFailure(lease, config, err, now());
     throw err;
   }
 

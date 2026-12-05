@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { LlmConfig } from "@/lib/ai/config";
 import { draftPending } from "@/lib/drafting/queue";
 import { claimNext, pauseKeyFor, pauseProvider, pausedUntil } from "@/lib/drafting/lease";
-import { processComment } from "@/lib/drafts";
+import { draftLeased, processComment } from "@/lib/drafts";
+import { listComments } from "@/lib/comments";
 import { Comment, ProviderPause, Reply } from "@/models";
 import { draftedComment, seedBrandAndPost, setupTestDb } from "./db";
 
@@ -108,6 +109,20 @@ describe("draftPending", () => {
     expect(await Comment.countDocuments({ _id: { $in: ids }, status: "drafted", errorKind: null })).toBe(3);
   });
 
+  it("times a rate limit from when the call failed, not when the comment was claimed", async () => {
+    // Real run: Groq answered 429 "try again in 1 s" after 7 s of SDK retry,
+    // so a wait timed from the claim had already passed and nothing paused.
+    const [id] = (await newComments(1)).ids;
+    const c = clock();
+    const lease = (await claimNext(c.now()))!;
+    process.env.FAKE_LLM_FAIL = "rate_limited:2000";
+
+    await expect(draftLeased(lease, FAKE, () => c.at(7000))).rejects.toMatchObject({ kind: "rate_limited" });
+
+    expect((await Comment.findById(id).lean())!.nextAttemptAt).toEqual(c.at(9000));
+    expect(await pausedUntil(pauseKeyFor(FAKE)!, c.at(8000))).toEqual(c.at(9000));
+  });
+
   it("backs off from an outage 30 s, 2 min, 10 min, then asks for a person", async () => {
     const [id] = (await newComments(1)).ids;
     const c = clock();
@@ -174,7 +189,7 @@ describe("Draft and Regenerate buttons", () => {
     const [id] = (await newComments(1)).ids;
     const c = clock();
     await claimNext(c.now());
-    await expect(processComment(id, FAKE, c.now())).rejects.toMatchObject({
+    await expect(processComment(id, FAKE, c.now)).rejects.toMatchObject({
       status: 409, message: "Already drafting this comment. The draft will appear in a moment.",
     });
   });
@@ -187,7 +202,7 @@ describe("Draft and Regenerate buttons", () => {
     expect(await Comment.findById(id).lean()).toMatchObject({ nextAttemptAt: null, failures: 1 });
 
     delete process.env.FAKE_LLM_FAIL;
-    await processComment(id, FAKE, c.now());
+    await processComment(id, FAKE, c.now);
     expect(await Comment.findById(id).lean()).toMatchObject({
       status: "drafted", failures: 0, errorKind: null, lastError: null, leaseUntil: null,
     });
@@ -220,5 +235,37 @@ describe("shared pause", () => {
     expect((await ProviderPause.findById("groq:server").lean())!.pausedUntil).toEqual(c.at(60_000));
     expect(await pausedUntil("groq:server", c.at(59_000))).toEqual(c.at(60_000));
     expect(await pausedUntil("groq:server", c.at(60_000))).toBeNull();
+  });
+});
+
+describe("card states from listComments", () => {
+  const stateOf = async (id: string, now: Date) => (await listComments(now)).find((c) => c.id === id)!.drafting;
+
+  it("go queued, drafting, then nothing once drafted", async () => {
+    const [id] = (await newComments(1)).ids;
+    const c = clock();
+    expect(await stateOf(id, c.now())).toEqual({ state: "queued", message: "Queued for a draft" });
+    await claimNext(c.now());
+    expect(await stateOf(id, c.now())).toMatchObject({ state: "drafting" });
+    c.advance(121_000); // lease ran out
+    await run(c);
+    expect(await stateOf(id, c.now())).toBeNull();
+  });
+
+  it("show a rate limit as waiting and a rejected key as needs attention", async () => {
+    const [a, b] = (await newComments(2)).ids;
+    const c = clock();
+    process.env.FAKE_LLM_FAIL = "rate_limited:30000";
+    await run(c, { preferId: a, maxComments: 1 });
+    expect(await stateOf(a, c.now())).toEqual({ state: "waiting", message: "Waiting for the fake provider", until: c.at(30_000).toISOString() });
+    // b is due but the shared pause holds it, so it waits too instead of saying "Queued".
+    expect(await stateOf(b, c.now())).toMatchObject({ state: "waiting", until: c.at(30_000).toISOString() });
+
+    process.env.FAKE_LLM_FAIL = "bad_key";
+    c.advance(31_000);
+    await run(c, { preferId: b, maxComments: 1 });
+    expect(await stateOf(b, c.now())).toEqual({
+      state: "needs_attention", message: "The fake provider rejected the API key. Check Settings.",
+    });
   });
 });

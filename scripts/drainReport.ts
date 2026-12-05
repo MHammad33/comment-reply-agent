@@ -19,6 +19,6 @@ export function describeDrain(r: DrainResult): string {
     case "bad_key":
       return `${counts} The provider rejected the API key. Fix it in .env.local or Settings, then run npm run draft.`;
     case "long_pause":
-      return `${counts} The provider asked to wait until ${r.pausedUntil?.toLocaleTimeString()}. The rest stay queued; run npm run draft after that.`;
+      return `${counts} Drafting is paused until ${r.pausedUntil?.toLocaleTimeString()} (a provider or daily limit). The rest stay queued; run npm run draft after that.`;
   }
 }
