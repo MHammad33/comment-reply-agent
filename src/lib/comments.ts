@@ -63,6 +63,8 @@ export type CommentListItem = {
   // When it reached the inbox (inbox "waiting" counts from here) and last changed.
   createdAt: string;
   updatedAt: string;
+  // Approved, not posting yet: Undo works until then (UNDO_MS after approval).
+  undoUntil: string | null;
   reply: ReplyView | null;
 };
 
@@ -110,6 +112,10 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
       publishedAt: c.publishedAt.toISOString(),
       createdAt: c.createdAt.toISOString(),
       updatedAt: c.updatedAt.toISOString(),
+      undoUntil:
+        c.status === "approved" && r?.post?.state === "pending" && r.post.attempts === 0 && r.post.nextAt
+          ? r.post.nextAt.toISOString()
+          : null,
       reply: r
         ? {
             id: String(r._id),

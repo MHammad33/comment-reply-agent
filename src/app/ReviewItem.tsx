@@ -74,15 +74,21 @@ export function ReviewItem({
   const decided = reply?.status === "approved" || reply?.status === "edited";
   // A bare link is not worth one click: drafting again becomes the main action.
   const thin = !editing ? (reply?.thin ?? null) : null;
+  const checks = reply?.status === "draft" && !editing ? reply.flags : [];
 
   return (
-    <li className="px-4 py-4">
+    <li
+      className="px-4 py-4 outline-none focus:bg-zinc-50 focus:shadow-[inset_3px_0_0_0_var(--color-zinc-400)] dark:focus:bg-zinc-800/40"
+      tabIndex={-1}
+      data-row
+    >
       <div className="flex items-start gap-3">
         <Avatar name={comment.authorName} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span className="font-semibold">{comment.authorName}</span>
             <TimeAgo iso={comment.createdAt} className="text-xs text-muted" />
+            <span className="text-xs text-muted">· {comment.platform === "youtube" ? "YouTube" : "Sandbox"}</span>
             {showLabel && comment.label && <LabelBadge label={comment.label} />}
             {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
           </div>
@@ -117,41 +123,51 @@ export function ReviewItem({
                   )}
                 </p>
               )}
-              {thin && (
-                <p className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-300" data-testid="thin-draft">
-                  {THIN_MESSAGE[thin]}
-                </p>
-              )}
-              {((reply.status === "draft" && reply.flags.length > 0 && !editing) || reply.reason) && (
-                <p className="mt-1.5 text-xs text-muted">
-                  {reply.status === "draft" && reply.flags.length > 0 && !editing && (
+              {/* Two levels: red means do not approve as is, amber means check a fact first.
+                  "Why?" only comes with a warning; on a plain draft it is noise. */}
+              {(thin || checks.length > 0) && (
+                <p className="mt-1.5 text-xs">
+                  {thin ? (
+                    <span className="font-medium text-red-700 dark:text-red-300" data-testid="thin-draft">
+                      {THIN_MESSAGE[thin]}
+                    </span>
+                  ) : (
                     <span
                       className="font-medium text-amber-700 dark:text-amber-300"
                       title="The draft talks about these. Check them against your facts before approving."
                     >
-                      Check {reply.flags.join(", ")}
-                      {reply.reason && <span className="text-muted"> · </span>}
+                      Check facts: {checks.join(", ")}
                     </span>
                   )}
                   {reply.reason && (
-                  <button
-                    type="button"
-                    className="underline-offset-2 hover:text-foreground hover:underline"
-                    aria-expanded={showWhy}
-                    title={`Drafted by ${reply.provider} in ${reply.latencyMs} ms`}
-                    onClick={() => setShowWhy((v) => !v)}
-                  >
-                    {showWhy ? "Hide why" : "Why?"}
-                  </button>
+                    <>
+                      <span className="text-muted"> · </span>
+                      <button
+                        type="button"
+                        className="text-muted underline-offset-2 hover:text-foreground hover:underline"
+                        aria-expanded={showWhy}
+                        title={`Drafted by ${reply.provider} in ${reply.latencyMs} ms`}
+                        onClick={() => setShowWhy((v) => !v)}
+                      >
+                        {showWhy ? "Hide why" : "Why?"}
+                      </button>
+                      {showWhy && <span className="text-muted"> {reply.reason}</span>}
+                    </>
                   )}
-                  {reply.reason && showWhy && <span> {reply.reason}</span>}
                 </p>
               )}
             </div>
           )}
 
-      {reply?.post && (
-        <PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />
+      {reply?.post && comment.undoUntil ? (
+        <UndoLine
+          until={comment.undoUntil}
+          busy={busy}
+          onUndo={() => run(`/api/replies/${reply.id}/undo`)}
+          fallback={<PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />}
+        />
+      ) : (
+        reply?.post && <PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />
       )}
 
       {undecided && (
@@ -164,12 +180,13 @@ export function ReviewItem({
           {reply && !editing && (
             <>
               {reply.draftText && (
-                <Button variant={thin ? "ghost" : "primary"} disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
+                <Button variant={thin ? "ghost" : "primary"} data-key="a" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
                   Approve
                 </Button>
               )}
               <Button
                 variant="ghost"
+                data-key="e"
                 disabled={busy}
                 onClick={() => {
                   setText(reply.draftText ?? "");
@@ -178,10 +195,10 @@ export function ReviewItem({
               >
                 Edit
               </Button>
-              <Button variant="ghost" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
+              <Button variant="ghost" data-key="x" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
                 Reject
               </Button>
-              <Button variant={thin ? "primary" : "ghost"} disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
+              <Button variant={thin ? "primary" : "ghost"} data-key="r" disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
                 Regenerate
               </Button>
             </>
@@ -241,6 +258,25 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
       {drafting.message}
       {when}
     </p>
+  );
+}
+
+// Just approved: a few seconds to take it back before it goes out.
+// Server render has no clock yet (now is 0): show Undo without the count.
+function UndoLine({ until, busy, onUndo, fallback }: { until: string; busy: boolean; onUndo: () => void; fallback: React.ReactNode }) {
+  const now = useNow();
+  const left = new Date(until).getTime() - now;
+  if (now && left <= 0) return fallback;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="undo">
+      <Badge tone="green">Approved</Badge>
+      <span className="text-muted" suppressHydrationWarning>
+        {now ? `Posting in ${Math.ceil(left / 1000)} s` : "Posting shortly"}
+      </span>
+      <Button disabled={busy} data-key="u" onClick={onUndo}>
+        Undo
+      </Button>
+    </div>
   );
 }
 

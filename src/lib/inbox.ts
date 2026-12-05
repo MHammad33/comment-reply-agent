@@ -12,6 +12,8 @@ export type InboxComment = {
   createdAt: string;
   // For Done: the latest decision first.
   updatedAt: string;
+  // Just approved and still undoable: the card stays where it was until then.
+  undoUntil?: string | null;
 };
 
 export type SectionId = "buyers" | "complaints" | "questions" | "other" | "drafting" | "spam" | "done";
@@ -42,8 +44,11 @@ const SECTIONS: { id: SectionId; title: string; collapsed: boolean }[] = [
   { id: "done", title: "Done", collapsed: true },
 ];
 
-function sectionOf(c: InboxComment): SectionId {
-  if (c.status === "approved" || c.status === "rejected") return "done";
+const time = (iso: string) => new Date(iso).getTime();
+
+function sectionOf(c: InboxComment, now: Date): SectionId {
+  const undoable = c.status === "approved" && !!c.undoUntil && time(c.undoUntil) > now.getTime();
+  if (c.status === "rejected" || (c.status === "approved" && !undoable)) return "done";
   if (c.status === "new") return "drafting";
   switch (c.label) {
     case "wants_to_buy":
@@ -59,8 +64,6 @@ function sectionOf(c: InboxComment): SectionId {
   }
 }
 
-const time = (iso: string) => new Date(iso).getTime();
-
 // Sections in inbox order, empty ones left out. Longest waiting first inside
 // each, except Done, which shows the latest decision first.
 export function buildInbox<T extends InboxComment>(
@@ -68,7 +71,7 @@ export function buildInbox<T extends InboxComment>(
   now: Date,
 ): { summary: InboxSummary; sections: InboxSection<T>[] } {
   const byId = new Map<SectionId, T[]>(SECTIONS.map((s) => [s.id, []]));
-  for (const c of comments) byId.get(sectionOf(c))!.push(c);
+  for (const c of comments) byId.get(sectionOf(c, now))!.push(c);
 
   for (const [id, items] of byId) {
     items.sort((a, b) =>
@@ -76,26 +79,28 @@ export function buildInbox<T extends InboxComment>(
     );
   }
 
-  const buyers = byId.get("buyers")!;
+  // A card that stays put for its undo window is not waiting any more.
+  const waiting = (id: SectionId) => byId.get(id)!.filter((c) => c.status !== "approved");
+  const buyers = waiting("buyers");
   const summary: InboxSummary = {
     buyers: buyers.length,
     oldestBuyerMs: buyers.length ? Math.max(0, now.getTime() - time(buyers[0].createdAt)) : null,
-    complaints: byId.get("complaints")!.length,
-    questions: byId.get("questions")!.length,
+    complaints: waiting("complaints").length,
+    questions: waiting("questions").length,
   };
 
   const sections = SECTIONS.map((s) => ({ ...s, items: byId.get(s.id)! })).filter((s) => s.items.length > 0);
   return { summary, sections };
 }
 
-// "just now", "12 min", "3 h", "4 d". Rounded down: a buyer who has waited
-// 59 minutes has not waited an hour.
+// "just now", "12 min", "3 h", "1 d". Rounded down: a buyer who has waited
+// 59 minutes has not waited an hour, and 25 hours reads as a day.
 export function formatAge(ms: number): string {
   const min = Math.floor(ms / 60_000);
   if (min < 1) return "just now";
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
-  if (h < 48) return `${h} h`;
+  if (h < 24) return `${h} h`;
   return `${Math.floor(h / 24)} d`;
 }
 
@@ -149,4 +154,17 @@ export function showsLabelBadge(id: SectionId): boolean {
 // Show "on <post>" only when it changes from the card above.
 export function postTitleChanges(titles: string[]): boolean[] {
   return titles.map((t, i) => i === 0 || t !== titles[i - 1]);
+}
+
+// Drafts safe to approve in one go: a reply is there, untouched, and nothing
+// warns about it (no fact to check, not a bare link). Anything else needs a look.
+export type BulkCandidate = {
+  status: CommentStatus;
+  reply: { id: string; status: string; draftText: string | null; flags: unknown[]; thin: unknown } | null;
+};
+
+export function cleanDraftIds(items: BulkCandidate[]): string[] {
+  return items
+    .filter((c) => c.status === "drafted" && c.reply?.status === "draft" && !!c.reply.draftText && c.reply.flags.length === 0 && !c.reply.thin)
+    .map((c) => c.reply!.id);
 }

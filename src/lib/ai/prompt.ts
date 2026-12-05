@@ -40,6 +40,8 @@ export function buildMessages(input: TriageInput) {
     "  shipping countries, gift options and which products the brand uses.",
     "- If the comment needs a fact that is not there, say you'll check with the team. Do not guess.",
     "- Never offer refunds, replacements or discounts that are not in the brand facts.",
+    `- Do not say what the brand does not offer either ("no bulk discounts", "we don't ship there") unless the facts say so.`,
+    "  Missing from the facts means unknown, not no: say you'll check with the team.",
     "- A short honest reply beats a confident guess.",
     "Do not add a sign-off or the brand name at the end. It is added for you.",
     "",

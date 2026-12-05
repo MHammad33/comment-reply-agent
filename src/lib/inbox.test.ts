@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   FIRST_SHOWN,
   buildInbox,
+  cleanDraftIds,
   collapsedLabel,
   formatAge,
   moreLabel,
@@ -76,7 +77,7 @@ describe("buildInbox", () => {
 describe("formatAge", () => {
   it.each([
     [0, "just now"], [59_000, "just now"], [60_000, "1 min"], [59 * 60_000, "59 min"],
-    [60 * 60_000, "1 h"], [47 * 3600_000, "47 h"], [48 * 3600_000, "2 d"],
+    [60 * 60_000, "1 h"], [23 * 3600_000, "23 h"], [25 * 3600_000, "1 d"], [48 * 3600_000, "2 d"],
   ])("%i ms -> %s", (ms, text) => expect(formatAge(ms)).toBe(text));
 });
 
@@ -111,5 +112,21 @@ describe("calmer inbox", () => {
   it("shows the post title only when it changes from the card above", () => {
     expect(postTitleChanges(["A", "A", "B", "B", "A"])).toEqual([true, false, true, false, true]);
     expect(postTitleChanges([])).toEqual([]);
+  });
+});
+
+describe("cleanDraftIds", () => {
+  const reply = (id: string, over: object = {}) => ({ id, status: "draft", draftText: "Yes! {{link}}", flags: [], thin: null, ...over });
+  it("keeps only untouched drafts with no warning", () => {
+    expect(
+      cleanDraftIds([
+        { status: "drafted", reply: reply("ok") },
+        { status: "drafted", reply: reply("flagged", { flags: ["price"] }) },
+        { status: "drafted", reply: reply("bare", { thin: "link_only" }) },
+        { status: "drafted", reply: reply("none", { draftText: null }) },
+        { status: "approved", reply: reply("done", { status: "approved" }) },
+        { status: "new", reply: null },
+      ]),
+    ).toEqual(["ok"]);
   });
 });

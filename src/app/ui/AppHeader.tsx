@@ -32,9 +32,12 @@ export function AppHeader({ current }: { current: NavHref }) {
               {l.label}
             </Link>
           ))}
+          {/* The inbox has its own, plainer link to the sandbox. */}
+          {current !== "/" && (
           <a href="/sandbox" target="_blank" className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:text-foreground" title="The public demo post, in a new tab">
             Sandbox ↗
           </a>
+          )}
         </nav>
         <LiveUpdates />
       </div>
