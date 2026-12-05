@@ -4,6 +4,7 @@ import type { Platform } from "@/models";
 export type PostTarget = {
   replyId: string;
   postId: string;
+  commentId: string;
   // The platform's own id for the comment being answered.
   commentExternalId: string;
   text: string;
@@ -24,7 +25,7 @@ export interface PostingAdapter {
 export const sandboxAdapter: PostingAdapter = {
   name: "the sandbox",
   async postReply(target) {
-    return { platformReplyId: `sandbox-${target.replyId}`, url: null };
+    return { platformReplyId: `sandbox-${target.replyId}`, url: `/sandbox/${target.postId}#c-${target.commentId}` };
   },
 };
 

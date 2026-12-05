@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LiveUpdates } from "../LiveUpdates";
 
-// Report and Sandbox join the nav when their pages land (Day 6 Tasks 3 and 4).
+// Report gets its own page in Day 6 Task 4.
 const LINKS = [
   { href: "/", label: "Inbox" },
   { href: "/dashboard", label: "Report" },
@@ -33,6 +33,9 @@ export function AppHeader({ current }: { current: NavHref }) {
               {l.label}
             </Link>
           ))}
+          <a href="/sandbox" target="_blank" className="rounded-md px-2.5 py-1.5 text-muted transition-colors hover:text-foreground" title="The public demo post, in a new tab">
+            Sandbox ↗
+          </a>
         </nav>
         <LiveUpdates />
       </div>

@@ -7,6 +7,7 @@ import { formatWait, type DraftingState } from "@/lib/drafting/state";
 import { Badge, LabelBadge, type BadgeTone } from "./ui/Badge";
 import { Button } from "./ui/Button";
 import { useNow } from "./ui/clock";
+import { ReplyText } from "./ui/ReplyText";
 
 async function post(url: string, body?: unknown): Promise<string | null> {
   const res = await fetch(url, {
@@ -216,35 +217,5 @@ function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; o
         </>
       )}
     </div>
-  );
-}
-
-// Draft placeholders show as a chip. In approved replies, our own short links
-// are clickable. Draft text comes from the model, which reads commenter text,
-// so other URLs (or any URL in a draft) stay plain text.
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-function ReplyText({ text, linkBase, clickable }: { text: string; linkBase: string; clickable: boolean }) {
-  const parts = new RegExp(`(\\{\\{link\\}\\}|${escapeRe(linkBase)}/r/[A-Za-z0-9]{8}(?![A-Za-z0-9]))`);
-  return (
-    <>
-      {text.split(parts).map((part, i) => {
-        if (part === "{{link}}") {
-          return (
-            <span key={i} className="rounded bg-zinc-500/15 px-1.5 py-0.5 text-xs" title="Becomes a tracked link on approval">
-              [tracked link]
-            </span>
-          );
-        }
-        if (i % 2 === 1 && clickable) {
-          return (
-            <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="underline">
-              {part}
-            </a>
-          );
-        }
-        return <span key={i}>{part}</span>;
-      })}
-    </>
   );
 }

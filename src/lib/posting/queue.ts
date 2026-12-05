@@ -98,6 +98,7 @@ async function postOne(reply: Claimed, adapters: Adapters, now: () => Date): Pro
     const posted = await adapter.postReply({
       replyId,
       postId: String(comment.postId),
+      commentId: String(comment._id),
       commentExternalId: comment.externalId,
       text: reply.finalText,
     });

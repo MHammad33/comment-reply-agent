@@ -1,10 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { listComments, listPostOptions, type CommentListItem } from "@/lib/comments";
+import { listComments, type CommentListItem } from "@/lib/comments";
 import { appBaseUrl } from "@/lib/links";
 import { buildInbox, collapsedLabel, summaryParts, type InboxSection } from "@/lib/inbox";
 import { ReviewItem } from "./ReviewItem";
-import { AddCommentForm } from "./AddCommentForm";
 import { AppHeader } from "./ui/AppHeader";
 import { errInfo, logger } from "@/lib/log";
 
@@ -14,7 +13,12 @@ export default function Home() {
     <AppHeader current="/" />
     <main className="mx-auto w-full max-w-3xl px-6 py-8">
       <h1 className="text-2xl font-semibold tracking-tight">Inbox</h1>
-      <p className="mt-1 text-sm text-muted">Review AI drafted replies for Brewline</p>
+      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm text-muted">Review AI drafted replies for Brewline</p>
+        <a href="/sandbox" target="_blank" className="text-sm font-medium underline underline-offset-2">
+          Comment as a customer on the sandbox post ↗
+        </a>
+      </div>
       <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading comments...</p>}>
         <CommentList />
       </Suspense>
@@ -28,10 +32,9 @@ async function CommentList() {
   await connection();
 
   let comments: CommentListItem[];
-  let posts: { id: string; title: string }[];
   const now = new Date();
   try {
-    [comments, posts] = await Promise.all([listComments(now), listPostOptions()]);
+    comments = await listComments(now);
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
@@ -52,7 +55,6 @@ async function CommentList() {
 
   return (
     <>
-      {posts.length > 0 && <AddCommentForm posts={posts} />}
       <p className="mt-6 text-sm" data-testid="inbox-summary">
         <span className="font-semibold">{headline}</span>
         {rest.map((part) => (

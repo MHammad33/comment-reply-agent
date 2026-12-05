@@ -148,12 +148,13 @@ export const newCommentSchema = z.object({
 });
 export type NewComment = z.infer<typeof newCommentSchema>;
 
-// A test comment on a fake post. Real comments arrive from YouTube on Day 4.
+// A visitor's comment on a sandbox post (platform "fake"). Never on a
+// YouTube post: those comments come from YouTube itself.
 // Re-seeding removes these, like all platform "fake" data.
 export async function createComment(input: NewComment): Promise<{ id: string }> {
   if (!isValidObjectId(input.postId)) throw notFound("Post not found");
   await connectDb();
-  const post = await Post.exists({ _id: input.postId });
+  const post = await Post.exists({ _id: input.postId, platform: "fake" });
   if (!post) throw notFound("Post not found");
 
   const comment = await Comment.create({
@@ -165,10 +166,4 @@ export async function createComment(input: NewComment): Promise<{ id: string }> 
     publishedAt: new Date(),
   });
   return { id: String(comment._id) };
-}
-
-export async function listPostOptions(): Promise<{ id: string; title: string }[]> {
-  await connectDb();
-  const posts = await Post.find({}, { title: 1 }).sort({ createdAt: 1 }).lean();
-  return posts.map((p) => ({ id: String(p._id), title: p.title }));
 }
