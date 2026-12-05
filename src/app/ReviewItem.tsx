@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { CommentListItem } from "@/lib/comments";
+import { formatWait, type DraftingState } from "@/lib/drafting/state";
 
 async function post(url: string, body?: unknown): Promise<string | null> {
   const res = await fetch(url, {
@@ -36,6 +37,9 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
 
   const undecided = comment.status === "new" || comment.status === "drafted";
   const shown = reply?.finalText ?? reply?.draftText;
+  const drafting = comment.drafting;
+  // A worker has it: a click would only get "Already drafting".
+  const locked = busy || drafting?.state === "drafting";
 
   return (
     <li className="rounded border border-zinc-300 p-4">
@@ -43,13 +47,13 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
         <span className="font-medium">{comment.authorName}</span>
         <span className="text-zinc-500">on {comment.postTitle}</span>
         {comment.label && <span className="rounded bg-zinc-500/15 px-2 py-0.5 text-xs">{comment.label}</span>}
-        <span className="rounded border border-zinc-300 px-2 py-0.5 text-xs">{comment.status}</span>
+        <span className={`rounded border px-2 py-0.5 text-xs ${drafting ? CHIP[drafting.state] : "border-zinc-300"}`}>
+          {drafting && comment.status === "new" ? STATE_LABEL[drafting.state] : comment.status}
+        </span>
       </div>
       <p className="mt-2">{comment.text}</p>
 
-      {comment.lastError && comment.status === "new" && (
-        <p className="mt-2 text-sm text-red-700">Last attempt failed: {comment.lastError}</p>
-      )}
+      {drafting && <DraftingLine drafting={drafting} />}
 
       {reply && (
         <div className="mt-3 border-l-4 border-zinc-300 pl-3 text-sm">
@@ -72,8 +76,8 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
 
       {undecided && (
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          {!reply && (
-            <Button disabled={busy} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
+          {!reply && drafting?.state === "needs_attention" && (
+            <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
               Draft reply
             </Button>
           )}
@@ -96,7 +100,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
               <Button disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
                 Reject
               </Button>
-              <Button disabled={busy} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
+              <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
                 Regenerate
               </Button>
             </>
@@ -116,6 +120,71 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </li>
   );
+}
+
+const STATE_LABEL: Record<DraftingState["state"], string> = {
+  queued: "Queued",
+  drafting: "Drafting",
+  waiting: "Waiting",
+  needs_attention: "Needs attention",
+};
+const CHIP: Record<DraftingState["state"], string> = {
+  queued: "border-zinc-300",
+  drafting: "border-blue-400 text-blue-700",
+  waiting: "border-amber-400 text-amber-700",
+  needs_attention: "border-red-400 text-red-700",
+};
+
+function DraftingLine({ drafting }: { drafting: DraftingState }) {
+  const now = useNow();
+  if (drafting.state === "needs_attention") {
+    return <p className="mt-2 text-sm text-red-700">Needs attention: {drafting.message}</p>;
+  }
+  if (drafting.state !== "waiting") {
+    return <p className="mt-2 text-sm text-zinc-500">{drafting.message}</p>;
+  }
+  const until = new Date(drafting.until);
+  const left = until.getTime() - now;
+  // The server render has no clock (now is 0): show the message, the time follows on the client.
+  const when = !now
+    ? ""
+    : left <= 0
+      ? ", retrying shortly"
+      : left <= 60 * 60_000
+        ? `, retrying in ${left <= 60_000 ? "" : "about "}${formatWait(left)}`
+        : `, resumes at ${until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  return (
+    <p className="mt-2 text-sm text-amber-700">
+      {drafting.message}
+      {when}
+    </p>
+  );
+}
+
+// One shared one-second clock for every countdown on the page. 0 on the
+// server and during hydration, so server and client HTML match.
+let clockNow = 0;
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+const clockListeners = new Set<() => void>();
+function subscribeClock(listener: () => void) {
+  clockListeners.add(listener);
+  if (!clockTimer) {
+    clockNow = Date.now();
+    clockTimer = setInterval(() => {
+      clockNow = Date.now();
+      clockListeners.forEach((l) => l());
+    }, 1000);
+  }
+  return () => {
+    clockListeners.delete(listener);
+    if (!clockListeners.size && clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
+  };
+}
+function useNow(): number {
+  return useSyncExternalStore(subscribeClock, () => clockNow, () => 0);
 }
 
 // Draft placeholders show as a chip. In approved replies, our own short links

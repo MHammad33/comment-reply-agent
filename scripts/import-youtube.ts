@@ -5,9 +5,13 @@ import mongoose from "mongoose";
 import { createYouTubeClient } from "../src/lib/youtube/client";
 import { parseVideoId } from "../src/lib/youtube/map";
 import { DEFAULT_MAX, HARD_MAX, importVideoComments } from "../src/lib/youtube/import";
+import { resolveLlmConfig } from "../src/lib/ai/config";
+import { drainQueue } from "../src/lib/drafting/drain";
+import { describeDrain, logRun } from "./drainReport";
 
 // Usage: npm run import:youtube -- <video URL or id> [--max N]
-// Imports top-level comments as "new". Run npm run draft afterwards to draft them.
+// Imports top-level comments as "new", then drafts them through the queue
+// (waiting out short provider rate limits). Leave the review page open to watch.
 // Re-running is safe: existing comments are never changed.
 
 function arg(name: string): string | undefined {
@@ -41,7 +45,13 @@ async function main() {
       `${skipped ? `, skipped ${skipped}` : ""}. ${r.pages} page(s), ${r.quotaUnits} quota units` +
       `${r.stoppedEarly ? " (stopped at the first page with nothing new)" : ""}.`,
   );
-  if (r.inserted > 0) console.log("Next: npm run draft");
+  if (r.inserted === 0) return;
+
+  // Drafts everything due, not only this import: older queued comments go first.
+  const llm = resolveLlmConfig(null);
+  console.log(`\nDrafting with ${llm.provider} (${llm.model})...`);
+  const d = await drainQueue({ config: llm, onRun: logRun });
+  console.log(`\n${describeDrain(d)}`);
 }
 
 main()

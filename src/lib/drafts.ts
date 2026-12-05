@@ -1,7 +1,11 @@
 import { isValidObjectId } from "mongoose";
 import { connectDb } from "@/lib/db";
-import { badRequest, conflict, notFound } from "@/lib/errors";
+import { AppError, badRequest, conflict, notFound } from "@/lib/errors";
+import { ProviderError } from "@/lib/ai/errors";
 import { triageComment } from "@/lib/ai/llm";
+import { acquireLease, pauseKeyFor, pauseProvider, type Lease } from "@/lib/drafting/lease";
+import { afterFailure } from "@/lib/drafting/schedule";
+import { withSignOff } from "@/lib/ai/signOff";
 import { fillLinkPlaceholder, lengthWithLinks } from "@/lib/links";
 import type { LlmConfig } from "@/lib/ai/config";
 import { Brand, Comment, Post, Reply, type Label, type ReplyStatus } from "@/models";
@@ -21,37 +25,47 @@ function assertId(id: string, what: string) {
   if (!isValidObjectId(id)) throw notFound(`${what} not found`);
 }
 
-// Labels the comment and (re)drafts its reply. Allowed until a human decides.
-export async function processComment(commentId: string, config: LlmConfig): Promise<ReplySummary> {
+// The Draft and Regenerate buttons: label the comment and (re)draft its reply.
+// Allowed until a human decides. Takes the same lease as the drafting queue,
+// so a click never runs a second LLM call next to a background one.
+export async function processComment(
+  commentId: string,
+  config: LlmConfig,
+  now: () => Date = () => new Date(),
+): Promise<ReplySummary> {
   assertId(commentId, "Comment");
   await connectDb();
+  const lease = await acquireLease(commentId, now());
+  return draftLeased(lease, config, now);
+}
 
-  const comment = await Comment.findById(commentId);
-  if (!comment) throw notFound("Comment not found");
-  if (comment.status === "approved" || comment.status === "rejected") {
-    throw conflict(`Comment is already ${comment.status}. It cannot be redrafted.`);
-  }
-
-  const post = await Post.findById(comment.postId).lean();
-  if (!post) throw notFound("Post for this comment not found");
-  const brand = await Brand.findById(post.brandId).lean();
-  if (!brand) throw notFound("Brand for this post not found");
+// Drafts a comment this worker holds the lease on, then releases it.
+// On failure: saves a plain message and when to try again (schedule.ts),
+// pauses the shared provider key on a rate limit, and rethrows.
+// now is a clock, read again when a call fails: the call can take seconds
+// (the SDK's own retry), and "try again in 2 s" counts from the failure.
+export async function draftLeased(lease: Lease, config: LlmConfig, now: () => Date = () => new Date()): Promise<ReplySummary> {
+  const { comment } = lease;
+  const commentId = String(comment._id);
 
   let result;
+  let signOff = "";
   try {
+    const post = await Post.findById(comment.postId).lean();
+    if (!post) throw notFound("Post for this comment not found");
+    const brand = await Brand.findById(post.brandId).lean();
+    if (!brand) throw notFound("Brand for this post not found");
+    signOff = brand.signOff ?? "";
+
     result = await triageComment(config, {
       brandName: brand.name,
       voice: brand.voice,
-      signOff: brand.signOff ?? "",
       postTitle: post.title,
       authorName: comment.authorName,
       commentText: comment.text,
     });
   } catch (err) {
-    comment.lastError = err instanceof Error ? err.message : String(err);
-    comment.attempts = (comment.attempts ?? 0) + 1;
-    await comment.save();
-    logger.warn({ event: "draft.failed", commentId, attempts: comment.attempts, err: errInfo(err) }, "Drafting failed");
+    await recordFailure(lease, config, err, now());
     throw err;
   }
 
@@ -59,7 +73,7 @@ export async function processComment(commentId: string, config: LlmConfig): Prom
   const reply = await Reply.findOneAndUpdate(
     { commentId: comment._id },
     {
-      draftText: triage.reply,
+      draftText: withSignOff(triage.reply, signOff),
       reason: triage.reason,
       finalText: null,
       status: "draft",
@@ -73,21 +87,81 @@ export async function processComment(commentId: string, config: LlmConfig): Prom
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   );
 
-  comment.label = triage.label;
-  comment.status = "drafted";
-  comment.lastError = null;
-  comment.attempts = (comment.attempts ?? 0) + 1;
-  await comment.save();
+  // Never flips a comment a human decided in the meantime.
+  await Comment.updateOne(
+    { _id: comment._id, status: { $in: ["new", "drafted"] } },
+    {
+      $set: {
+        label: triage.label,
+        status: "drafted",
+        lastError: null,
+        errorKind: null,
+        failures: 0,
+        nextAttemptAt: null,
+        leaseUntil: null,
+      },
+      $inc: { attempts: 1 },
+    },
+  );
 
   return {
     id: String(reply!._id),
-    commentId: String(comment._id),
+    commentId,
     label: triage.label,
     draftText: reply!.draftText ?? null,
     finalText: null,
     status: "draft",
     latencyMs: result.latencyMs,
   };
+}
+
+const UNEXPECTED = "Drafting failed unexpectedly. Try again.";
+
+async function recordFailure(lease: Lease, config: LlmConfig, err: unknown, now: Date) {
+  const { comment, until } = lease;
+  // Anything that is not a provider error (a missing post, a bug) is treated
+  // like an unusable answer: one retry, then a person looks at it.
+  const kind = err instanceof ProviderError ? err.kind : "bad_output";
+  const retryAfterMs = err instanceof ProviderError ? err.retryAfterMs : null;
+  const message = err instanceof AppError ? err.message : UNEXPECTED;
+
+  const key = pauseKeyFor(config);
+  if (key && (kind === "rate_limited" || kind === "daily_cap")) {
+    await pauseProvider(key, new Date(now.getTime() + (retryAfterMs ?? 0)));
+  }
+
+  // Only a "new" comment is retried by the queue. A failed Regenerate keeps its old draft.
+  const outcome =
+    comment.status === "new"
+      ? afterFailure(kind, retryAfterMs, comment.failures ?? 0, now)
+      : { nextAttemptAt: null, failures: comment.failures ?? 0 };
+
+  // Only while this worker still holds the lease, so a stale worker never
+  // overwrites the result of the one that took over.
+  await Comment.updateOne(
+    { _id: comment._id, leaseUntil: until },
+    {
+      $set: {
+        lastError: message,
+        errorKind: kind,
+        nextAttemptAt: outcome.nextAttemptAt,
+        failures: outcome.failures,
+        leaseUntil: null,
+      },
+      $inc: { attempts: 1 },
+    },
+  );
+  logger.warn(
+    {
+      event: "draft.failed",
+      commentId: String(comment._id),
+      kind,
+      failures: outcome.failures,
+      nextAttemptAt: outcome.nextAttemptAt,
+      err: errInfo(err),
+    },
+    "Drafting failed",
+  );
 }
 
 type Decision = "approve" | "edit" | "reject";

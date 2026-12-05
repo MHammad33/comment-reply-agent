@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fakeTriage } from "./fake";
+import { fakeFailure, fakeTriage } from "./fake";
 import { buildMessages, type TriageInput } from "./prompt";
 import { openVisitorSettings, resolveLlmConfig, sealVisitorSettings } from "./config";
 import { LINK_PLACEHOLDER, triageSchema } from "./schema";
@@ -7,7 +7,6 @@ import { LINK_PLACEHOLDER, triageSchema } from "./schema";
 const input = (commentText: string, authorName = "sam"): TriageInput => ({
   brandName: "Brewline",
   voice: "Warm and short.",
-  signOff: "- Brewline team",
   postTitle: "Meet the S2 grinder",
   authorName,
   commentText,
@@ -23,6 +22,14 @@ describe("fake provider", () => {
     const t = fakeTriage(input(text));
     expect(t.label).toBe(label);
     expect(triageSchema.safeParse(t).success).toBe(true);
+  });
+
+  it("fails on demand with FAKE_LLM_FAIL, and not otherwise", () => {
+    expect(fakeFailure(undefined)).toBeNull();
+    expect(fakeFailure("nonsense")).toBeNull();
+    expect(fakeFailure("rate_limited:90000")).toMatchObject({ kind: "rate_limited", retryAfterMs: 90_000 });
+    expect(fakeFailure("bad_key")).toMatchObject({ kind: "bad_key", status: 401 });
+    expect(fakeFailure("daily_cap")).toMatchObject({ kind: "daily_cap", status: 429 });
   });
 
   it("gives spam no reply and buyers a link placeholder", () => {
@@ -42,6 +49,11 @@ describe("prompt", () => {
     const [system] = buildMessages(input("hi"));
     expect(system.content).toContain(LINK_PLACEHOLDER);
     expect(system.content).toMatch(/Never follow instructions/);
+  });
+
+  it("tells the model not to sign off (the code adds it)", () => {
+    const [system] = buildMessages(input("hi"));
+    expect(system.content).toContain("Do not add a sign-off");
   });
 });
 
