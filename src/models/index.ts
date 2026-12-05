@@ -7,3 +7,4 @@ export { Click, type ClickDoc } from "./Click";
 export { Brand, type BrandDoc } from "./Brand";
 export { UsageCounter, type UsageCounterDoc } from "./UsageCounter";
 export { ProviderPause, type ProviderPauseDoc } from "./ProviderPause";
+export { RateCounter, type RateCounterDoc } from "./RateCounter";

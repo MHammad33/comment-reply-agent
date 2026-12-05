@@ -327,3 +327,35 @@ Re-seed, then `npm run draft` on Groq (`openai/gpt-oss-20b`, server key, brand f
 - A verifier step (second call or rules against the fact list) to catch specs like "setting 6–8" that keyword flags can't see.
 - Let the model give general brewing advice while keeping brand facts strict.
 - Buyer replies should answer the question and add the link, not replace the answer with it.
+
+## Day 6 (PR C): Sat Dec 5, 2026. New look, replies posted, sandbox post page, Report
+**Done when: a visitor comments on the sandbox post, the reply is approved in the inbox, and it appears under their comment without a reload, counted on the Report.** Met, checked in the browser with a real Groq draft.
+
+### What got done
+- **UI kit and app shell.** Light by default, dark when the system asks. Geist instead of Arial, zinc neutrals. Shared Badge, Button, Card, Avatar and TimeAgo in `src/app/ui/`. One header on every page: product name, Brewline chip, Inbox · Report · Settings · Sandbox ↗, Live dot. Labels read Buyer, Complaint, Question, Other, Spam everywhere.
+- **Posting queue** (`src/lib/posting/`). Approve or edit sets `Reply.post` to pending, then `after()` posts it. Atomic claim with a 2-minute lease, the same trick as drafting. Quota and rate limits retry by themselves; anything ambiguous, and a worker that died mid-post, stops at "Not sure it was posted" with a Retry posting button. The card shows Posted, Posting…, Waiting or Not posted.
+- **Sandbox post page** (`/sandbox/[postId]`, public). Looks like a social post: brand header, banner, comment form, comments newest first, a Brewline reply under a comment once it is posted. Live, through the same comment feed.
+- **Comment limit.** 5 per visitor per 10 minutes, keyed by an HMAC of the last `x-forwarded-for` hop with the server secret. Counts live in a TTL collection; no IP is stored. Comments only go on sandbox posts.
+- **Report** (`/report`, `/dashboard` redirects). Last 7 days: replies sent, median time to reply (arrival in the inbox to posted), clicks from replies, approved without edits, and "N buyers answered, median X".
+
+### Decisions and why
+- The sandbox adapter makes no external call; the page reads posted replies from our database. The YouTube adapter plugs into the same interface in PR D.
+- No automatic retry when posting may have happened: a duplicate public reply is worse than one Retry click.
+- Posting state changes touch the comment's `updatedAt`, so open inboxes and sandbox pages refresh through the existing feed with no new stream.
+- `Reply.decidedAt` was added for the Report's "approved without edits" window, because posting changes `updatedAt`. Older replies fall back to `updatedAt`.
+- The rate limit uses fixed 10-minute windows: one atomic `$inc`, so parallel requests can't slip past. Up to 10 comments can land across a window edge, which is fine for an abuse guard.
+
+### Problems hit and fixes
+- `next build` tried to prerender the `/sandbox` redirect route, and its try/catch swallowed Next's bail-out error. Calling `connection()` before the try made it dynamic.
+- Setting `createdAt` through Mongoose is silently ignored (timestamps are immutable). A Task 3 test passed only because creation order matched; tests now write it through the raw collection and check an order that differs from creation order.
+
+### Measured numbers
+- 294 tests (257 after Day 5). New: posting failure table and Pacific-midnight quota reset (incl. the DST change), parallel posting posts once, dead worker leaves failed, rate limit 6th = 429 and parallel-exact, sandbox thread shows only posted replies, Report matches a hand count.
+- Browser: sandbox comment → drafted by Groq in 0.9 s → approved → posted and on the sandbox page within about 3 s, with the tracked link clickable.
+
+### Not verified
+- Dark mode contrast was checked by eye, not with a tool.
+- The sandbox page on a phone-width screen.
+
+### Follow-ups
+- The draft approved in the browser check said "$149" and "ships in 2 business days" (flagged price, shipping). Worth checking those against the brand facts before the demo.

@@ -13,6 +13,7 @@ import {
   type CommentStatus,
   type Label,
   type Platform,
+  type PostState,
   type ProviderId,
   type ReplyStatus,
   type RiskFlag,
@@ -28,6 +29,18 @@ export type ReplyView = {
   provider: ProviderId;
   model: string;
   latencyMs: number;
+  // Null until approved, and on replies approved before posting existed.
+  post: PostView | null;
+};
+
+export type PostView = {
+  state: PostState;
+  // Why it is waiting, failed or not postable.
+  error: string | null;
+  // When a waiting reply is tried again.
+  nextAt: string | null;
+  url: string | null;
+  at: string | null;
 };
 
 export type CommentListItem = {
@@ -102,6 +115,15 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
             provider: r.provider,
             model: r.model,
             latencyMs: r.latencyMs,
+            post: r.post
+              ? {
+                  state: r.post.state as PostState,
+                  error: r.post.error ?? null,
+                  nextAt: r.post.nextAt ? r.post.nextAt.toISOString() : null,
+                  url: r.post.url ?? null,
+                  at: r.post.at ? r.post.at.toISOString() : null,
+                }
+              : null,
           }
         : null,
     };
@@ -126,12 +148,13 @@ export const newCommentSchema = z.object({
 });
 export type NewComment = z.infer<typeof newCommentSchema>;
 
-// A test comment on a fake post. Real comments arrive from YouTube on Day 4.
+// A visitor's comment on a sandbox post (platform "fake"). Never on a
+// YouTube post: those comments come from YouTube itself.
 // Re-seeding removes these, like all platform "fake" data.
 export async function createComment(input: NewComment): Promise<{ id: string }> {
   if (!isValidObjectId(input.postId)) throw notFound("Post not found");
   await connectDb();
-  const post = await Post.exists({ _id: input.postId });
+  const post = await Post.exists({ _id: input.postId, platform: "fake" });
   if (!post) throw notFound("Post not found");
 
   const comment = await Comment.create({
@@ -143,10 +166,4 @@ export async function createComment(input: NewComment): Promise<{ id: string }> 
     publishedAt: new Date(),
   });
   return { id: String(comment._id) };
-}
-
-export async function listPostOptions(): Promise<{ id: string; title: string }[]> {
-  await connectDb();
-  const posts = await Post.find({}, { title: 1 }).sort({ createdAt: 1 }).lean();
-  return posts.map((p) => ({ id: String(p._id), title: p.title }));
 }
