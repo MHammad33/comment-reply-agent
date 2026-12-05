@@ -1,7 +1,9 @@
 export const PLATFORMS = ["fake", "youtube"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
-export const LABELS = ["question", "complaint", "wants_to_buy", "spam"] as const;
+// other: praise, thanks and chat that need no information. Added on Day 5, so
+// older comments never carry it.
+export const LABELS = ["question", "complaint", "wants_to_buy", "other", "spam"] as const;
 export type Label = (typeof LABELS)[number];
 
 export const COMMENT_STATUSES = ["new", "drafted", "approved", "rejected"] as const;

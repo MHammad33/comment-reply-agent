@@ -24,6 +24,23 @@ describe("processComment (fake provider)", () => {
     expect(await Comment.findById(c._id).lean()).toMatchObject({ status: "drafted", label: "wants_to_buy", lastError: null });
   });
 
+  it("stores other on the comment, with a thank-you and no tracked link", async () => {
+    const { post } = await seedBrandAndPost();
+    const c = await Comment.create({
+      postId: post._id, platform: "fake", externalId: "o1", authorName: "a",
+      text: "Thanks for the video, great channel.", publishedAt: new Date(),
+    });
+
+    const r = await processComment(String(c._id), resolveLlmConfig(null));
+
+    expect(r.label).toBe("other");
+    expect(await Comment.findById(c._id).lean()).toMatchObject({ status: "drafted", label: "other" });
+    const reply = await Reply.findOne({ commentId: c._id }).lean();
+    expect(reply!.draftText).toBe("[fake] Thank you, glad you enjoyed it! - Brewline team");
+    await approveReply(String(reply!._id));
+    expect(await Link.countDocuments()).toBe(0);
+  });
+
   it("ends every drafted reply with the brand sign-off exactly once, and spam with none", async () => {
     const { post } = await seedBrandAndPost();
     const make = (externalId: string, text: string) =>

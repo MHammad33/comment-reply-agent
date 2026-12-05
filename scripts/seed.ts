@@ -49,7 +49,7 @@ const posts = [
 ];
 
 // [postIndex, authorName, text]. Written by hand so Day 2 labeling has
-// realistic material: roughly 8 each of question, complaint, wants_to_buy, spam.
+// realistic material: roughly 8 each of question, complaint, wants_to_buy, spam, plus 4 other.
 const comments: [number, string, string][] = [
   // Grinder launch
   [0, "ayesha.brews", "Does the S2 handle espresso fine enough, or is it pour-over only?"],
@@ -86,6 +86,11 @@ const comments: [number, string, string][] = [
   [2, "yusuf.m", "I'll take the pour-over kit and the grinder. Is there a combo price?"],
   [2, "emma_s", "Customer service told me the sale doesn't stack with my loyalty points. That's frustrating."],
   [2, "work_from_home", "Earn $500/day from home, no experience needed, message me"],
+  // Praise and chat (other): need a thank-you at most, and sit last in the inbox.
+  [0, "noor.makes", "That white finish is gorgeous. Nicely done, team."],
+  [1, "dave_p", "Thanks for the video, my mornings just got a lot better."],
+  [1, "first_brew", "Been watching since the first upload. Great channel."],
+  [2, "lucy.h", "Loved the kit I got last year, still use it every day."],
 ];
 
 async function main() {

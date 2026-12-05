@@ -69,7 +69,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
               aria-label="Reply text"
             />
           ) : (
-            <p className="mt-1">{shown ? <ReplyText text={shown} linkBase={linkBase} clickable={reply?.status === "approved" || reply?.status === "edited"} /> : <em className="text-zinc-500">No reply suggested (spam). Reject to hide it.</em>}</p>
+            <p className="mt-1">{shown ? <ReplyText text={shown} linkBase={linkBase} clickable={reply?.status === "approved" || reply?.status === "edited"} /> : <em className="text-zinc-500">No reply suggested ({comment.label === "spam" ? "spam" : "nothing to add"}). Reject to hide it.</em>}</p>
           )}
         </div>
       )}
