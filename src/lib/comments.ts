@@ -15,6 +15,7 @@ import {
   type Platform,
   type ProviderId,
   type ReplyStatus,
+  type RiskFlag,
 } from "@/models";
 
 export type ReplyView = {
@@ -22,6 +23,7 @@ export type ReplyView = {
   draftText: string | null;
   finalText: string | null;
   reason: string;
+  flags: RiskFlag[];
   status: ReplyStatus;
   provider: ProviderId;
   model: string;
@@ -90,6 +92,7 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
             draftText: r.draftText ?? null,
             finalText: r.finalText ?? null,
             reason: r.reason ?? "",
+            flags: (r.flags ?? []) as RiskFlag[],
             status: r.status,
             provider: r.provider,
             model: r.model,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { approveReply, editReply, processComment, rejectReply } from "@/lib/drafts";
 import { resolveLlmConfig } from "@/lib/ai/config";
+import { listComments } from "@/lib/comments";
 import { Brand, Comment, Link, Reply } from "@/models";
 import { draftedComment, seedBrandAndPost, setupTestDb } from "./db";
 
@@ -39,6 +40,37 @@ describe("processComment (fake provider)", () => {
     expect(reply!.draftText).toBe("[fake] Thank you, glad you enjoyed it! - Brewline team");
     await approveReply(String(reply!._id));
     expect(await Link.countDocuments()).toBe(0);
+  });
+
+  it("saves risk flags on the draft, shows them in the list, and still lets a person approve", async () => {
+    const { post } = await seedBrandAndPost();
+    const make = (externalId: string, text: string) =>
+      Comment.create({ postId: post._id, platform: "fake", externalId, authorName: "a", text, publishedAt: new Date() });
+    const complaint = await make("f1", "My order hasn't shipped and no reply to emails");
+    const praise = await make("f2", "Thanks for the video, great channel.");
+    const config = resolveLlmConfig(null);
+
+    // Fake complaint reply: "... we will make it right."
+    expect((await processComment(String(complaint._id), config)).flags).toEqual(["promise"]);
+    expect((await processComment(String(praise._id), config)).flags).toEqual([]);
+    const listed = await listComments();
+    expect(listed.find((c) => c.id === String(complaint._id))!.reply!.flags).toEqual(["promise"]);
+    expect(listed.find((c) => c.id === String(praise._id))!.reply!.flags).toEqual([]);
+
+    const reply = await Reply.findOne({ commentId: complaint._id }).lean();
+    await approveReply(String(reply!._id));
+    expect(await Reply.findById(reply!._id).lean()).toMatchObject({ status: "approved", flags: ["promise"] });
+  });
+
+  it("never flags the brand's own sign-off", async () => {
+    const { post, brand } = await seedBrandAndPost();
+    await Brand.updateOne({ _id: brand._id }, { signOff: "- We ship joy, the Brewline team" });
+    const c = await Comment.create({
+      postId: post._id, platform: "fake", externalId: "f3", authorName: "a", text: "Loved this video", publishedAt: new Date(),
+    });
+    const r = await processComment(String(c._id), resolveLlmConfig(null));
+    expect(r.draftText).toMatch(/We ship joy/);
+    expect(r.flags).toEqual([]);
   });
 
   it("ends every drafted reply with the brand sign-off exactly once, and spam with none", async () => {

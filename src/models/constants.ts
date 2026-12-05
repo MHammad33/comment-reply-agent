@@ -6,6 +6,10 @@ export type Platform = (typeof PLATFORMS)[number];
 export const LABELS = ["question", "complaint", "wants_to_buy", "other", "spam"] as const;
 export type Label = (typeof LABELS)[number];
 
+// Topics a draft touches that a reviewer should check (src/lib/ai/flags.ts).
+export const RISK_FLAGS = ["refund", "discount", "price", "shipping", "availability", "promise"] as const;
+export type RiskFlag = (typeof RISK_FLAGS)[number];
+
 export const COMMENT_STATUSES = ["new", "drafted", "approved", "rejected"] as const;
 export type CommentStatus = (typeof COMMENT_STATUSES)[number];
 

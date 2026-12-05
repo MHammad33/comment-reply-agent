@@ -6,9 +6,10 @@ import { triageComment } from "@/lib/ai/llm";
 import { acquireLease, pauseKeyFor, pauseProvider, type Lease } from "@/lib/drafting/lease";
 import { afterFailure } from "@/lib/drafting/schedule";
 import { withSignOff } from "@/lib/ai/signOff";
+import { riskFlags } from "@/lib/ai/flags";
 import { fillLinkPlaceholder, lengthWithLinks } from "@/lib/links";
 import type { LlmConfig } from "@/lib/ai/config";
-import { Brand, Comment, Post, Reply, type Label, type ReplyStatus } from "@/models";
+import { Brand, Comment, Post, Reply, type Label, type ReplyStatus, type RiskFlag } from "@/models";
 import { errInfo, logger } from "@/lib/log";
 
 export type ReplySummary = {
@@ -17,6 +18,7 @@ export type ReplySummary = {
   label: Label;
   draftText: string | null;
   finalText: string | null;
+  flags: RiskFlag[];
   status: ReplyStatus;
   latencyMs: number;
 };
@@ -71,11 +73,14 @@ export async function draftLeased(lease: Lease, config: LlmConfig, now: () => Da
   }
 
   const { triage } = result;
+  // From the model's own words, before the sign-off: a brand's sign-off never trips a rule.
+  const flags = riskFlags(triage.reply);
   const reply = await Reply.findOneAndUpdate(
     { commentId: comment._id },
     {
       draftText: withSignOff(triage.reply, signOff),
       reason: triage.reason,
+      flags,
       finalText: null,
       status: "draft",
       provider: config.provider,
@@ -111,6 +116,7 @@ export async function draftLeased(lease: Lease, config: LlmConfig, now: () => Da
     label: triage.label,
     draftText: reply!.draftText ?? null,
     finalText: null,
+    flags,
     status: "draft",
     latencyMs: result.latencyMs,
   };

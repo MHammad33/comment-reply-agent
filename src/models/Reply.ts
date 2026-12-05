@@ -1,5 +1,5 @@
 import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
-import { KEY_SOURCES, PROVIDER_IDS, REPLY_STATUSES } from "./constants";
+import { KEY_SOURCES, PROVIDER_IDS, REPLY_STATUSES, RISK_FLAGS } from "./constants";
 
 // One reply per comment. Regenerating overwrites the draft.
 const replySchema = new Schema(
@@ -9,6 +9,9 @@ const replySchema = new Schema(
     draftText: { type: String, default: null },
     // Why the model picked this label. Shown to the reviewer.
     reason: { type: String, default: "" },
+    // Topics the draft touches that a reviewer should check (refund, shipping, ...).
+    // Worked out from the draft text when it is drafted. Older replies have none.
+    flags: { type: [String], enum: RISK_FLAGS, default: [] },
     // What the human approved or edited. Null until reviewed.
     finalText: { type: String, default: null },
     status: { type: String, enum: REPLY_STATUSES, default: "draft", required: true },

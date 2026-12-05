@@ -71,6 +71,11 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
           ) : (
             <p className="mt-1">{shown ? <ReplyText text={shown} linkBase={linkBase} clickable={reply?.status === "approved" || reply?.status === "edited"} /> : <em className="text-zinc-500">No reply suggested ({comment.label === "spam" ? "spam" : "nothing to add"}). Reject to hide it.</em>}</p>
           )}
+          {reply.status === "draft" && reply.flags.length > 0 && !editing && (
+            <p className="mt-2 text-amber-700" title="The draft talks about these. Check them against your facts before approving.">
+              Check: {reply.flags.join(", ")}
+            </p>
+          )}
         </div>
       )}
 
