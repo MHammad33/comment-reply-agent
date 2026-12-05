@@ -113,11 +113,14 @@ export function LlmForm({ providers, current }: { providers: Provider[]; current
   );
 }
 
-type BrandFields = { voice: string; signOff: string; productUrl: string };
+type BrandFields = { voice: string; facts: string; signOff: string; productUrl: string };
+
+const FACTS_MAX = 3000;
 
 export function BrandForm(initial: BrandFields) {
   const router = useRouter();
   const [voice, setVoice] = useState(initial.voice);
+  const [facts, setFacts] = useState(initial.facts);
   const [signOff, setSignOff] = useState(initial.signOff);
   const [productUrl, setProductUrl] = useState(initial.productUrl);
   const [busy, setBusy] = useState(false);
@@ -125,7 +128,7 @@ export function BrandForm(initial: BrandFields) {
 
   async function save() {
     setBusy(true);
-    const { ok, data } = await send("/api/settings/brand", "PUT", { voice, signOff, productUrl });
+    const { ok, data } = await send("/api/settings/brand", "PUT", { voice, facts, signOff, productUrl });
     setMessage({ ok, text: ok ? "Saved." : data.error });
     setBusy(false);
     router.refresh();
@@ -136,6 +139,24 @@ export function BrandForm(initial: BrandFields) {
       <label className="block">
         Voice
         <textarea className={input} rows={4} value={voice} onChange={(e) => setVoice(e.target.value)} />
+      </label>
+      <label className="block">
+        Brand facts{" "}
+        <span className="text-zinc-500">
+          (one per line: products, prices, shipping, returns, sales. Drafts state only these and say the team will
+          check anything else.)
+        </span>
+        <textarea
+          className={input}
+          rows={10}
+          maxLength={FACTS_MAX}
+          value={facts}
+          onChange={(e) => setFacts(e.target.value)}
+          placeholder={"We ship to the US and Canada.\nFree shipping on orders over $50."}
+        />
+        <span className="text-xs text-zinc-500">
+          {facts.length} / {FACTS_MAX}
+        </span>
       </label>
       <label className="block">
         Sign-off

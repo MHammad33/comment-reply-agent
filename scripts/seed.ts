@@ -10,7 +10,22 @@ const BRAND = {
   voice:
     "Warm, short, coffee-nerd friendly. Plain English, no hype, max 2 sentences. " +
     "Apologize once for complaints and offer a fix. " +
-    "Never promise refunds or discounts that are not in the post.",
+    "Never promise refunds or discounts that are not in the brand facts.",
+  // Made up for the demo. Some seeded questions are answered here, some on purpose are not
+  // (noise level, S1 hopper fit, bulk pricing), so drafts must say the team will check.
+  facts: [
+    "Shipping: we ship to the US, Canada, the UK and the EU. Orders ship within 2 business days.",
+    "Free shipping on orders over $50. Below that, shipping is a flat $6.",
+    "Returns: unused items within 30 days for a full refund. Faulty items are replaced free within 1 year.",
+    "No price adjustments for orders placed before a sale starts.",
+    "Burr Grinder S2: $149. 40 mm steel conical burrs, 31 grind settings. For pour-over, drip and French press. Not fine enough for espresso. Colors: black and white.",
+    "Pour-over kit: $59. Glass dripper (size 02), 600 ml server and 100 paper filters. In stock.",
+    "Replacement paper filters: $8 for 100.",
+    "Gooseneck kettle: $79. Electric, 1 litre, set the temperature from 40 to 100 C. It is the kettle in our V60 video.",
+    "Holiday sale: 25% off pour-over kits and gift bundles until December 31, 2026. Not on the S2 grinder. No code needed, the price drops at checkout.",
+    "The sale does not stack with loyalty points.",
+    "No gift wrapping. You can add a gift note at checkout.",
+  ].join("\n"),
   signOff: "- Brewline team",
   productUrl: "https://example.com/brewline/shop",
 };

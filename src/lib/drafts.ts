@@ -60,6 +60,7 @@ export async function draftLeased(lease: Lease, config: LlmConfig, now: () => Da
     result = await triageComment(config, {
       brandName: brand.name,
       voice: brand.voice,
+      facts: brand.facts ?? "",
       postTitle: post.title,
       authorName: comment.authorName,
       commentText: comment.text,
