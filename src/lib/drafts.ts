@@ -211,6 +211,7 @@ async function decide(replyId: string, decision: Decision, text?: string) {
     update.finalText = await fillLinkPlaceholder(finalText, current._id, current.commentId);
   }
 
+  update.decidedAt = new Date();
   const reply = await Reply.findOneAndUpdate(filter, update, { returnDocument: "after" });
   if (!reply) {
     const existing = await Reply.findById(replyId).lean();

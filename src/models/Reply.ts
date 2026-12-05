@@ -35,6 +35,9 @@ const replySchema = new Schema(
     // What the human approved or edited. Null until reviewed.
     finalText: { type: String, default: null },
     status: { type: String, enum: REPLY_STATUSES, default: "draft", required: true },
+    // When a person approved, edited or rejected it (the Report's window).
+    // Replies decided before Day 6 have none; the Report falls back to updatedAt.
+    decidedAt: { type: Date, default: null },
     provider: { type: String, enum: PROVIDER_IDS, required: true },
     model: { type: String, required: true },
     // Whose key paid for the call. Never the key itself.

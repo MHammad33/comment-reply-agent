@@ -36,7 +36,8 @@ describe("sandbox thread", () => {
     const a = await draftedComment(post._id, { text: "First" });
     const b = await draftedComment(post._id, { text: "Second" });
     const c = await draftedComment(post._id, { text: "Third" });
-    await Comment.updateOne({ _id: a.comment._id }, { createdAt: new Date(Date.now() - 60_000) }, { timestamps: false });
+    // Made first, but arrived last: order follows createdAt, not insertion.
+    await Comment.collection.updateOne({ _id: a.comment._id }, { $set: { createdAt: new Date(Date.now() + 60_000) } });
 
     await approveReply(b.replyId); // approved, not yet posted
     await editReply(c.replyId, "Yes! {{link}}");
@@ -44,15 +45,15 @@ describe("sandbox thread", () => {
 
     const thread = (await getSandboxThread(String(post._id)))!;
     expect(thread.post.title).toBe("Meet the S2 grinder");
-    expect(thread.comments.map((x) => x.text)).toEqual(["Third", "Second", "First"]);
-    const [third, second, first] = thread.comments;
+    expect(thread.comments.map((x) => x.text)).toEqual(["First", "Third", "Second"]);
+    const [first, third, second] = thread.comments;
     expect(third.reply!.text).toMatch(/^Yes! http:\/\/localhost:3000\/r\/[A-Za-z0-9]{8}$/);
     expect(second.reply).toBeNull();
     expect(first.reply).toBeNull();
 
     // Once the queue gets to it, it shows too.
     await postPending();
-    expect((await getSandboxThread(String(post._id)))!.comments[1].reply).not.toBeNull();
+    expect((await getSandboxThread(String(post._id)))!.comments[2].reply).not.toBeNull();
   });
 
   it("is only for sandbox posts", async () => {

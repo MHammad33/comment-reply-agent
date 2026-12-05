@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { LiveUpdates } from "../LiveUpdates";
 
-// Report gets its own page in Day 6 Task 4.
 const LINKS = [
   { href: "/", label: "Inbox" },
-  { href: "/dashboard", label: "Report" },
+  { href: "/report", label: "Report" },
   { href: "/settings", label: "Settings" },
 ] as const;
 
