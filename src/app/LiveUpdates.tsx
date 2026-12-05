@@ -41,7 +41,7 @@ export function LiveUpdates() {
   }, [router]);
 
   return (
-    <span className="flex items-center gap-1.5 text-xs text-zinc-500" aria-live="polite">
+    <span className="flex items-center gap-1.5 text-xs text-muted" aria-live="polite">
       <span className={`inline-block h-2 w-2 rounded-full ${live ? "bg-green-600" : "bg-amber-500"}`} />
       {live ? "Live" : "Reconnecting"}
     </span>

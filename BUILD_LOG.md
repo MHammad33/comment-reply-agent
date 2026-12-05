@@ -382,3 +382,17 @@ Re-seed, then `npm run draft` on Groq (`openai/gpt-oss-20b`, server key, brand f
 
 ### Not verified
 - Real Google login, real `comments.insert`, and the Hoffmann video showing "not on your connected channel" in the app. Needs the owner's Desktop OAuth client, channel, video and a second account.
+
+## Day 6 (PR E): Sat Dec 5, 2026. Inbox, Settings and Report in the new look
+**Done when: the existing pages use the Day 6 look in light and dark, with no behaviour change.** Met, checked in the browser in both themes.
+
+### What got done
+- **Inbox cards:** avatar initial, name, "5 h ago", label badge, post in muted text. The reply sits in a tinted box ("Suggested reply", or a green "Approved reply" / "Your edited reply") with the Check line and a smaller Why line inside. Approve is the one filled button.
+- **Status chips only when something is happening or decided:** Queued, Drafting, Waiting, Needs attention, Rejected, and the posting states. A plain drafted card has none.
+- **Summary strip** turns emerald while buyers wait; section titles get count bubbles.
+- **Settings:** each section is a card, inputs with a focus ring, Save as the primary button. The Provider dropdown has its own chevron inset from the edge, and its options are readable in dark mode (`color-scheme: light dark`, no forced black text).
+- **Report:** tables in a bordered card with a tinted header row and tabular numbers.
+
+### Not verified
+- Contrast checked by eye, not with a tool.
+- In the in-app browser pane, Sandbox ↗ opens in the same tab; real browsers open a new tab (`target="_blank"`).

@@ -14,7 +14,7 @@ export default function SettingsPage() {
     <AppHeader current="/settings" />
     <main className="mx-auto w-full max-w-3xl px-6 py-8">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-      <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading settings...</p>}>
+      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading settings...</p>}>
         <SettingsContent />
       </Suspense>
     </main>
@@ -48,10 +48,10 @@ async function SettingsContent() {
   }));
 
   return (
-    <div className="mt-6 space-y-10">
-      <section>
-        <h2 className="text-lg font-medium">AI provider</h2>
-        <p className="mt-1 text-sm text-zinc-500">
+    <div className="mt-6 space-y-6">
+      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <h2 className="text-lg font-semibold">AI provider</h2>
+        <p className="mt-1 text-sm text-muted">
           Your key is encrypted and kept only in a cookie in this browser. It is never stored on the server or
           shown again.
         </p>
@@ -67,15 +67,15 @@ async function SettingsContent() {
               .
             </>
           ) : (
-            <span className="text-red-700">{activeError}</span>
+            <span className="text-red-700 dark:text-red-300">{activeError}</span>
           )}
         </p>
         <LlmForm providers={providers} current={describeVisitorSettings(visitor)} />
       </section>
 
-      <section>
-        <h2 className="text-lg font-medium">Brand voice and facts: {brand.name}</h2>
-        <p className="mt-1 text-sm text-zinc-500">
+      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <h2 className="text-lg font-semibold">Brand voice and facts: {brand.name}</h2>
+        <p className="mt-1 text-sm text-muted">
           Voice and fact changes apply to new drafts. Use Regenerate on a comment to redraft it. A new product URL applies to links created after you save.
         </p>
         <BrandForm voice={brand.voice} facts={brand.facts} signOff={brand.signOff} productUrl={brand.productUrl} />

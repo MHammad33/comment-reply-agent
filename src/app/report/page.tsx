@@ -31,7 +31,7 @@ async function Stats() {
   } catch (err) {
     logger.error({ event: "page.error", page: "/report", err: errInfo(err) }, "Failed to load the report");
     return (
-      <p className="mt-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+      <p className="mt-6 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
         Could not load the report. Is MongoDB running?
       </p>
     );
@@ -67,7 +67,7 @@ async function Stats() {
       </p>
 
       <section>
-        <h2 className="text-lg font-medium">Clicks by label (all time)</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Clicks by label (all time)</h2>
         <Table
           head={["Label", "Clicks"]}
           rows={stats.byLabel.map((r) => [labelName(r.label), r.clicks])}
@@ -76,12 +76,12 @@ async function Stats() {
       </section>
 
       <section>
-        <h2 className="text-lg font-medium">Clicks by post (all time)</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Clicks by post (all time)</h2>
         <Table head={["Post", "Clicks"]} rows={stats.byPost.map((r) => [r.title, r.clicks])} empty="No clicks yet." />
       </section>
 
       <section>
-        <h2 className="text-lg font-medium">Newest links</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Newest links</h2>
         <Table
           head={["Link", "Reply to", "Label", "Clicks", "Last click"]}
           rows={stats.recentLinks.map((l) => [
@@ -109,29 +109,31 @@ function Tile({ label, value, hint }: { label: string; value: string | number; h
 }
 
 function Table({ head, rows, empty }: { head: string[]; rows: (string | number)[][]; empty: string }) {
-  if (rows.length === 0) return <p className="mt-2 text-zinc-500">{empty}</p>;
+  if (rows.length === 0) return <p className="mt-2 text-muted">{empty}</p>;
   return (
-    <table className="mt-2 w-full border-collapse">
-      <thead>
-        <tr className="border-b border-zinc-300 text-left text-zinc-500">
-          {head.map((h) => (
-            <th key={h} className="py-1 pr-3 font-normal">
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className="border-b border-zinc-200">
-            {r.map((cell, j) => (
-              <td key={j} className="py-1 pr-3">
-                {cell}
-              </td>
+    <div className="mt-2 overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
+      <table className="w-full border-collapse">
+        <thead>
+          <tr className="border-b border-border bg-zinc-50 text-left text-xs uppercase tracking-wide text-muted dark:bg-zinc-800/40">
+            {head.map((h) => (
+              <th key={h} className="px-3 py-2 font-medium">
+                {h}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-b border-border last:border-0">
+              {r.map((cell, j) => (
+                <td key={j} className={`px-3 py-2 ${typeof cell === "number" ? "tabular-nums" : ""}`}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
