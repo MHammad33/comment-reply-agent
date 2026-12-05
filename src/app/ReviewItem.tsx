@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { CommentListItem } from "@/lib/comments";
+import type { CommentListItem, PostView } from "@/lib/comments";
 import { formatWait, type DraftingState } from "@/lib/drafting/state";
 import { Badge, LabelBadge, type BadgeTone } from "./ui/Badge";
 import { Button } from "./ui/Button";
@@ -80,6 +80,10 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
             </p>
           )}
         </div>
+      )}
+
+      {reply?.post && (
+        <PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />
       )}
 
       {undecided && (
@@ -166,6 +170,52 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
       {drafting.message}
       {when}
     </p>
+  );
+}
+
+// Where an approved reply is on its way out. Status chip plus one plain line.
+function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; onRetry: () => void }) {
+  const at = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
+  const waiting = post.state === "pending" && post.error;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="post-state">
+      {post.state === "posted" && (
+        <>
+          <Badge tone="green">Posted</Badge>
+          <span className="text-muted" suppressHydrationWarning>at {at(post.at)}</span>
+          {post.url && (
+            <a href={post.url} target="_blank" rel="noopener noreferrer" className="underline">
+              View reply
+            </a>
+          )}
+        </>
+      )}
+      {(post.state === "posting" || (post.state === "pending" && !waiting)) && <Badge tone="blue">Posting…</Badge>}
+      {waiting && (
+        <>
+          <Badge tone="amber">Waiting</Badge>
+          <span className="text-amber-700 dark:text-amber-300">{post.error}</span>
+        </>
+      )}
+      {post.state === "failed" && (
+        <>
+          <Badge tone="red">Not posted</Badge>
+          <span className="text-red-700 dark:text-red-300">{post.error}</span>
+          <Button disabled={busy} onClick={onRetry}>
+            Retry posting
+          </Button>
+        </>
+      )}
+      {post.state === "not_postable" && (
+        <>
+          <Badge tone="outline">Not posted</Badge>
+          <span className="text-muted">{post.error}</span>
+          <Button variant="ghost" disabled={busy} onClick={onRetry}>
+            Try again
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -13,6 +13,7 @@ import {
   type CommentStatus,
   type Label,
   type Platform,
+  type PostState,
   type ProviderId,
   type ReplyStatus,
   type RiskFlag,
@@ -28,6 +29,18 @@ export type ReplyView = {
   provider: ProviderId;
   model: string;
   latencyMs: number;
+  // Null until approved, and on replies approved before posting existed.
+  post: PostView | null;
+};
+
+export type PostView = {
+  state: PostState;
+  // Why it is waiting, failed or not postable.
+  error: string | null;
+  // When a waiting reply is tried again.
+  nextAt: string | null;
+  url: string | null;
+  at: string | null;
 };
 
 export type CommentListItem = {
@@ -102,6 +115,15 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
             provider: r.provider,
             model: r.model,
             latencyMs: r.latencyMs,
+            post: r.post
+              ? {
+                  state: r.post.state as PostState,
+                  error: r.post.error ?? null,
+                  nextAt: r.post.nextAt ? r.post.nextAt.toISOString() : null,
+                  url: r.post.url ?? null,
+                  at: r.post.at ? r.post.at.toISOString() : null,
+                }
+              : null,
           }
         : null,
     };

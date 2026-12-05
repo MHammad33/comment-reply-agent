@@ -11,6 +11,7 @@ import { fillLinkPlaceholder, lengthWithLinks } from "@/lib/links";
 import type { LlmConfig } from "@/lib/ai/config";
 import { Brand, Comment, Post, Reply, type Label, type ReplyStatus, type RiskFlag } from "@/models";
 import { errInfo, logger } from "@/lib/log";
+import { pendingPost } from "@/lib/posting/queue";
 
 export type ReplySummary = {
   id: string;
@@ -189,12 +190,12 @@ async function decide(replyId: string, decision: Decision, text?: string) {
     // Approve exactly the text the reviewer saw. If a regenerate changed it
     // in between, the filter misses and the reviewer gets a 409.
     filter.draftText = current?.draftText ?? { $ne: null };
-    update = { status: "approved", finalText: current?.draftText ?? null };
+    update = { status: "approved", finalText: current?.draftText ?? null, post: pendingPost(new Date()) };
   } else if (decision === "edit") {
     const clean = (text ?? "").trim();
     if (!clean) throw badRequest("Reply text cannot be empty");
     if (clean.length > MAX_REPLY_LENGTH) throw badRequest(`Reply text is too long (max ${MAX_REPLY_LENGTH} characters)`);
-    update = { status: "edited", finalText: clean };
+    update = { status: "edited", finalText: clean, post: pendingPost(new Date()) };
   } else {
     update = { status: "rejected", finalText: null };
   }

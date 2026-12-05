@@ -27,3 +27,7 @@ export type KeySource = (typeof KEY_SOURCES)[number];
 // backs off or stops (see src/lib/drafting/schedule.ts).
 export const PROVIDER_ERROR_KINDS = ["rate_limited", "daily_cap", "provider_down", "bad_key", "bad_output"] as const;
 export type ProviderErrorKind = (typeof PROVIDER_ERROR_KINDS)[number];
+
+// Where an approved reply is on its way to the platform (src/lib/posting/).
+export const POST_STATES = ["pending", "posting", "posted", "failed", "not_postable"] as const;
+export type PostState = (typeof POST_STATES)[number];
