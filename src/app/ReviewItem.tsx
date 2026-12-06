@@ -78,15 +78,18 @@ export function ReviewItem({
 
   return (
     <li
-      className="px-5 py-4 outline-none transition-colors focus:bg-accent/[0.06] focus:shadow-[inset_3px_0_0_0_var(--color-accent)]"
+      className="px-4 py-5 outline-none sm:px-6 transition-colors focus:bg-accent/[0.06] focus:shadow-[inset_3px_0_0_0_var(--color-accent)]"
       tabIndex={-1}
       data-row
     >
       <div className="flex items-start gap-3">
-        <Avatar name={comment.authorName} />
+        <span className="hidden sm:block">
+          <Avatar name={comment.authorName} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
-            <span className="font-semibold">{comment.authorName}</span>
+            <Avatar name={comment.authorName} size="sm" className="sm:hidden" />
+            <span className="min-w-0 break-all font-semibold sm:break-normal">{comment.authorName}</span>
             <TimeAgo iso={comment.createdAt} className="text-[13px] text-muted" />
             <span className="text-[13px] text-muted">· {comment.platform === "youtube" ? "YouTube" : "Sandbox"}</span>
             {showLabel && comment.label && <LabelBadge label={comment.label} />}
@@ -98,45 +101,47 @@ export function ReviewItem({
           {drafting && <DraftingLine drafting={drafting} />}
 
           {reply && (
-            <div
-              className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${
-                decided ? "bg-emerald-500/10" : "bg-fill"
-              }`}
-            >
-              {decided && (
-                <div className="mb-1 text-[13px] font-semibold text-muted">{reply.status === "edited" ? "Your edited reply" : "Approved reply"}</div>
-              )}
-              {editing ? (
-                <textarea
-                  className="w-full rounded-lg bg-surface p-3 outline-none ring-1 ring-border focus:ring-3 focus:ring-accent/40"
-                  rows={3}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  aria-label="Reply text"
-                />
-              ) : (
-                <p className="whitespace-pre-line break-words">
-                  {shown ? (
-                    <ReplyText text={shown} linkBase={linkBase} clickable={decided} />
-                  ) : (
-                    <em className="text-muted">No reply suggested ({comment.label === "spam" ? "spam" : "nothing to add"}). Reject to hide it.</em>
-                  )}
-                </p>
-              )}
+            <div className={`mt-3 overflow-hidden rounded-xl text-[15px] leading-relaxed ${decided ? "bg-emerald-500/10" : "bg-fill"}`}>
+              <div className="px-4 py-3">
+                {/* Says whose words these are, so the reply never reads as a second comment. */}
+                <div className="mb-1 flex items-center gap-1.5 text-[13px] text-muted">
+                  <span aria-hidden>↳</span>
+                  <span className="font-semibold">Reply from Brewline</span>
+                  <span>· {decided ? (reply.status === "edited" ? "edited by you" : "approved") : editing ? "editing" : "draft"}</span>
+                </div>
+                {editing ? (
+                  <textarea
+                    className="w-full rounded-lg bg-surface p-3 text-base outline-none ring-1 ring-border focus:ring-3 focus:ring-accent/40 sm:text-[15px]"
+                    rows={3}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    aria-label="Reply text"
+                  />
+                ) : (
+                  <p className="whitespace-pre-line break-words">
+                    {shown ? (
+                      <ReplyText text={shown} linkBase={linkBase} clickable={decided} />
+                    ) : (
+                      <em className="text-muted">No reply suggested ({comment.label === "spam" ? "spam" : "nothing to add"}). Reject to hide it.</em>
+                    )}
+                  </p>
+                )}
+              </div>
               {/* Two levels: red means do not approve as is, amber means check a fact first.
+                  A full-width band, so it is the first thing seen before Approve.
                   "Why?" only comes with a warning; on a plain draft it is noise. */}
               {(thin || checks.length > 0) && (
-                <p className="mt-2 text-[13px]">
+                <div className={`px-4 py-2.5 text-[13px] ${thin ? "bg-red-500/12" : "bg-amber-500/15"}`}>
+                  <span className="mr-1.5" aria-hidden>
+                    {thin ? "⛔" : "⚠️"}
+                  </span>
                   {thin ? (
-                    <span className="font-medium text-danger" data-testid="thin-draft">
+                    <span className="font-semibold text-danger" data-testid="thin-draft">
                       {THIN_MESSAGE[thin]}
                     </span>
                   ) : (
-                    <span
-                      className="font-medium text-warning"
-                      title="The draft talks about these. Check them against your facts before approving."
-                    >
-                      Check facts: {checks.join(", ")}
+                    <span className="font-semibold text-warning" title="The draft talks about these. Check them against your facts before approving.">
+                      Check before approving: {checks.join(", ")}
                     </span>
                   )}
                   {reply.reason && (
@@ -154,7 +159,7 @@ export function ReviewItem({
                       {showWhy && <span className="text-muted"> {reply.reason}</span>}
                     </>
                   )}
-                </p>
+                </div>
               )}
             </div>
           )}
@@ -180,7 +185,7 @@ export function ReviewItem({
           {reply && !editing && (
             <>
               {reply.draftText && (
-                <Button variant={thin ? "ghost" : "primary"} data-key="a" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
+                <Button variant={thin ? "ghost" : "primary"} className={thin ? "" : "w-full sm:w-auto"} data-key="a" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
                   Approve
                 </Button>
               )}
@@ -205,7 +210,7 @@ export function ReviewItem({
           )}
           {reply && editing && (
             <>
-              <Button variant="primary" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/edit`, { text })}>
+              <Button variant="primary" className="w-full sm:w-auto" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/edit`, { text })}>
                 Save and approve
               </Button>
               <Button disabled={busy} onClick={() => setEditing(false)}>

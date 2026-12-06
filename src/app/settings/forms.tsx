@@ -18,7 +18,7 @@ async function send(url: string, method: string, body?: unknown) {
 }
 
 const input =
-  "mt-1.5 w-full rounded-xl bg-fill px-3.5 py-2.5 text-[15px] font-normal outline-none transition focus:bg-surface focus:ring-3 focus:ring-accent/40";
+  "mt-1.5 w-full rounded-xl bg-fill px-3.5 py-2.5 text-base font-normal sm:text-[15px] outline-none transition focus:bg-surface focus:ring-3 focus:ring-accent/40";
 const label = "block text-[13px] font-semibold";
 const messageTone = (ok: boolean) => (ok ? "text-success" : "text-danger");
 

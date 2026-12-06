@@ -12,7 +12,7 @@ export function Button({ variant = "secondary", className = "", ...props }: Reac
   return (
     <button
       {...props}
-      className={`inline-flex min-h-9 items-center justify-center rounded-full px-4 py-1.5 text-[15px] font-medium transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent/50 disabled:pointer-events-none disabled:opacity-40 ${VARIANT[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center sm:min-h-9 justify-center rounded-full px-4 py-1.5 text-[15px] font-medium transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent/50 disabled:pointer-events-none disabled:opacity-40 ${VARIANT[variant]} ${className}`}
     />
   );
 }
