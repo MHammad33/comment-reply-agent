@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CommentListItem, PostView } from "@/lib/comments";
 import { formatWait, type DraftingState } from "@/lib/drafting/state";
+import { THIN_MESSAGE } from "@/lib/ai/thin";
 import { Avatar } from "./ui/Avatar";
 import { Badge, LabelBadge, type BadgeTone } from "./ui/Badge";
 import { Button } from "./ui/Button";
-import { CARD } from "./ui/Card";
 import { useNow } from "./ui/clock";
 import { ReplyText } from "./ui/ReplyText";
 import { TimeAgo } from "./ui/TimeAgo";
@@ -24,11 +24,24 @@ async function post(url: string, body?: unknown): Promise<string | null> {
 }
 
 // linkBase is APP_BASE_URL from the server: only our own short links become clickable.
-export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; linkBase: string }) {
+// showLabel / showPost: the inbox hides the label badge inside its own section,
+// and the post title when it is the same as the card above.
+export function ReviewItem({
+  comment,
+  linkBase,
+  showLabel = true,
+  showPost = true,
+}: {
+  comment: CommentListItem;
+  linkBase: string;
+  showLabel?: boolean;
+  showPost?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [showWhy, setShowWhy] = useState(false);
   const reply = comment.reply;
   const [text, setText] = useState(reply?.draftText ?? "");
 
@@ -59,30 +72,40 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
           ? { tone: "outline", text: "Approved" }
           : null;
   const decided = reply?.status === "approved" || reply?.status === "edited";
+  // A bare link is not worth one click: drafting again becomes the main action.
+  const thin = !editing ? (reply?.thin ?? null) : null;
+  const checks = reply?.status === "draft" && !editing ? reply.flags : [];
 
   return (
-    <li className={`${CARD} p-5`}>
+    <li
+      className="px-5 py-4 outline-none transition-colors focus:bg-accent/[0.06] focus:shadow-[inset_3px_0_0_0_var(--color-accent)]"
+      tabIndex={-1}
+      data-row
+    >
       <div className="flex items-start gap-3">
         <Avatar name={comment.authorName} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
             <span className="font-semibold">{comment.authorName}</span>
-            <TimeAgo iso={comment.createdAt} className="text-xs text-muted" />
-            {comment.label && <LabelBadge label={comment.label} />}
+            <TimeAgo iso={comment.createdAt} className="text-[13px] text-muted" />
+            <span className="text-[13px] text-muted">· {comment.platform === "youtube" ? "YouTube" : "Sandbox"}</span>
+            {showLabel && comment.label && <LabelBadge label={comment.label} />}
             {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
           </div>
-          <div className="truncate text-[13px] text-muted">on {comment.postTitle}</div>
-          <p className="mt-2 whitespace-pre-line break-words text-[17px] leading-snug">{comment.text}</p>
+          {showPost && <div className="truncate text-[13px] text-muted">on {comment.postTitle}</div>}
+          <p className="mt-1.5 whitespace-pre-line break-words text-[17px] leading-snug">{comment.text}</p>
 
           {drafting && <DraftingLine drafting={drafting} />}
 
           {reply && (
             <div
-              className={`mt-4 rounded-xl p-4 text-[15px] leading-relaxed ${
+              className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${
                 decided ? "bg-emerald-500/10" : "bg-fill"
               }`}
             >
-              <div className="mb-1.5 text-[13px] font-semibold text-muted">{decided ? (reply.status === "edited" ? "Your edited reply" : "Approved reply") : "Suggested reply"}</div>
+              {decided && (
+                <div className="mb-1 text-[13px] font-semibold text-muted">{reply.status === "edited" ? "Your edited reply" : "Approved reply"}</div>
+              )}
               {editing ? (
                 <textarea
                   className="w-full rounded-lg bg-surface p-3 outline-none ring-1 ring-border focus:ring-3 focus:ring-accent/40"
@@ -100,26 +123,55 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
                   )}
                 </p>
               )}
-              {reply.status === "draft" && reply.flags.length > 0 && !editing && (
-                <p
-                  className="mt-2 font-medium text-warning"
-                  title="The draft talks about these. Check them against your facts before approving."
-                >
-                  Check: {reply.flags.join(", ")}
+              {/* Two levels: red means do not approve as is, amber means check a fact first.
+                  "Why?" only comes with a warning; on a plain draft it is noise. */}
+              {(thin || checks.length > 0) && (
+                <p className="mt-2 text-[13px]">
+                  {thin ? (
+                    <span className="font-medium text-danger" data-testid="thin-draft">
+                      {THIN_MESSAGE[thin]}
+                    </span>
+                  ) : (
+                    <span
+                      className="font-medium text-warning"
+                      title="The draft talks about these. Check them against your facts before approving."
+                    >
+                      Check facts: {checks.join(", ")}
+                    </span>
+                  )}
+                  {reply.reason && (
+                    <>
+                      <span className="text-muted"> · </span>
+                      <button
+                        type="button"
+                        className="text-muted underline-offset-2 hover:text-foreground hover:underline"
+                        aria-expanded={showWhy}
+                        title={`Drafted by ${reply.provider} in ${reply.latencyMs} ms`}
+                        onClick={() => setShowWhy((v) => !v)}
+                      >
+                        {showWhy ? "Hide why" : "Why?"}
+                      </button>
+                      {showWhy && <span className="text-muted"> {reply.reason}</span>}
+                    </>
+                  )}
                 </p>
               )}
-              <p className="mt-3 text-[13px] text-muted">
-                Why: {reply.reason} <span className="whitespace-nowrap">({reply.provider}, {reply.latencyMs} ms)</span>
-              </p>
             </div>
           )}
 
-      {reply?.post && (
-        <PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />
+      {reply?.post && comment.undoUntil ? (
+        <UndoLine
+          until={comment.undoUntil}
+          busy={busy}
+          onUndo={() => run(`/api/replies/${reply.id}/undo`)}
+          fallback={<PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />}
+        />
+      ) : (
+        reply?.post && <PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />
       )}
 
       {undecided && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {!reply && drafting?.state === "needs_attention" && (
             <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
               Draft reply
@@ -128,11 +180,13 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
           {reply && !editing && (
             <>
               {reply.draftText && (
-                <Button variant="primary" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
+                <Button variant={thin ? "ghost" : "primary"} data-key="a" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
                   Approve
                 </Button>
               )}
               <Button
+                variant="ghost"
+                data-key="e"
                 disabled={busy}
                 onClick={() => {
                   setText(reply.draftText ?? "");
@@ -141,10 +195,10 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
               >
                 Edit
               </Button>
-              <Button disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
+              <Button variant="ghost" data-key="x" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
                 Reject
               </Button>
-              <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
+              <Button variant={thin ? "primary" : "ghost"} data-key="r" disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
                 Regenerate
               </Button>
             </>
@@ -207,6 +261,25 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
   );
 }
 
+// Just approved: a few seconds to take it back before it goes out.
+// Server render has no clock yet (now is 0): show Undo without the count.
+function UndoLine({ until, busy, onUndo, fallback }: { until: string; busy: boolean; onUndo: () => void; fallback: React.ReactNode }) {
+  const now = useNow();
+  const left = new Date(until).getTime() - now;
+  if (now && left <= 0) return fallback;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="undo">
+      <Badge tone="green">Approved</Badge>
+      <span className="text-muted" suppressHydrationWarning>
+        {now ? `Posting in ${Math.ceil(left / 1000)} s` : "Posting shortly"}
+      </span>
+      <Button disabled={busy} data-key="u" onClick={onUndo}>
+        Undo
+      </Button>
+    </div>
+  );
+}
+
 // Where an approved reply is on its way out. Status chip plus one plain line.
 function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; onRetry: () => void }) {
   const at = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
@@ -218,7 +291,7 @@ function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; o
           <Badge tone="green">Posted</Badge>
           <span className="text-muted" suppressHydrationWarning>at {at(post.at)}</span>
           {post.url && (
-            <a href={post.url} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-text hover:underline">
+            <a href={post.url} target="_blank" rel="noopener noreferrer" className="underline">
               View reply
             </a>
           )}

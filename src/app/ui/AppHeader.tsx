@@ -37,9 +37,12 @@ export function AppHeader({ current }: { current: NavHref }) {
             </Link>
           ))}
         </nav>
+        {/* The inbox has its own, plainer link to the sandbox. */}
+        {current !== "/" && (
         <a href="/sandbox" target="_blank" className="hidden text-[13px] font-medium text-accent-text hover:underline sm:inline" title="The public demo post, in a new tab">
           Sandbox ↗
         </a>
+        )}
         <LiveUpdates />
       </div>
     </header>

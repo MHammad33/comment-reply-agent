@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildInbox, collapsedLabel, formatAge, summaryParts, type InboxComment } from "./inbox";
+import {
+  FIRST_SHOWN,
+  buildInbox,
+  cleanDraftIds,
+  collapsedLabel,
+  formatAge,
+  moreLabel,
+  postTitleChanges,
+  shownAtFirst,
+  showsLabelBadge,
+  summaryParts,
+  type InboxComment,
+} from "./inbox";
 
 const NOW = new Date("2026-12-05T12:00:00Z");
 const minAgo = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
@@ -65,7 +77,7 @@ describe("buildInbox", () => {
 describe("formatAge", () => {
   it.each([
     [0, "just now"], [59_000, "just now"], [60_000, "1 min"], [59 * 60_000, "59 min"],
-    [60 * 60_000, "1 h"], [47 * 3600_000, "47 h"], [48 * 3600_000, "2 d"],
+    [60 * 60_000, "1 h"], [23 * 3600_000, "23 h"], [25 * 3600_000, "1 d"], [48 * 3600_000, "2 d"],
   ])("%i ms -> %s", (ms, text) => expect(formatAge(ms)).toBe(text));
 });
 
@@ -73,5 +85,48 @@ describe("collapsedLabel", () => {
   it("reads like the design", () => {
     expect(collapsedLabel("spam", 12)).toBe("12 spam hidden, show");
     expect(collapsedLabel("done", 40)).toBe("40 done, show");
+  });
+});
+
+describe("calmer inbox", () => {
+  it("shows buyers in full, the first 3 of anything else", () => {
+    expect(shownAtFirst("buyers", 30)).toBe(30);
+    expect(shownAtFirst("complaints", 12)).toBe(3);
+    expect(shownAtFirst("questions", 49)).toBe(FIRST_SHOWN);
+    expect(shownAtFirst("other", 3)).toBe(3);
+    expect(shownAtFirst("drafting", 40)).toBe(3);
+  });
+
+  it("says how many more, in the section's own words", () => {
+    expect(moreLabel("questions", 44)).toBe("Show 44 more questions");
+    expect(moreLabel("questions", 1)).toBe("Show 1 more question");
+    expect(moreLabel("other", 2)).toBe("Show 2 more comments");
+  });
+
+  it("shows the label badge only where sections mix labels", () => {
+    expect(showsLabelBadge("buyers")).toBe(false);
+    expect(showsLabelBadge("spam")).toBe(false);
+    expect(showsLabelBadge("done")).toBe(true);
+  });
+
+  it("shows the post title only when it changes from the card above", () => {
+    expect(postTitleChanges(["A", "A", "B", "B", "A"])).toEqual([true, false, true, false, true]);
+    expect(postTitleChanges([])).toEqual([]);
+  });
+});
+
+describe("cleanDraftIds", () => {
+  const reply = (id: string, over: object = {}) => ({ id, status: "draft", draftText: "Yes! {{link}}", flags: [], thin: null, ...over });
+  it("keeps only untouched drafts with no warning", () => {
+    expect(
+      cleanDraftIds([
+        { status: "drafted", reply: reply("ok") },
+        { status: "drafted", reply: reply("flagged", { flags: ["price"] }) },
+        { status: "drafted", reply: reply("bare", { thin: "link_only" }) },
+        { status: "drafted", reply: reply("none", { draftText: null }) },
+        { status: "approved", reply: reply("done", { status: "approved" }) },
+        { status: "new", reply: null },
+      ]),
+    ).toEqual(["ok"]);
   });
 });

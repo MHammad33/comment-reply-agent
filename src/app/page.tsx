@@ -2,7 +2,19 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { listComments, type CommentListItem } from "@/lib/comments";
 import { appBaseUrl } from "@/lib/links";
-import { buildInbox, collapsedLabel, summaryParts, type InboxSection } from "@/lib/inbox";
+import {
+  buildInbox,
+  cleanDraftIds,
+  collapsedLabel,
+  moreLabel,
+  postTitleChanges,
+  shownAtFirst,
+  showsLabelBadge,
+  summaryParts,
+  type InboxSection,
+} from "@/lib/inbox";
+import { ApproveAll } from "./ApproveAll";
+import { InboxKeys } from "./InboxKeys";
 import { ReviewItem } from "./ReviewItem";
 import { AppHeader } from "./ui/AppHeader";
 import { CARD } from "./ui/Card";
@@ -72,6 +84,13 @@ async function CommentList() {
           </span>
         ))}
       </p>
+      <InboxKeys />
+      {!sections.some((s) => OPEN_WORK.has(s.id)) && (
+        <div className={`mt-8 ${CARD} px-6 py-12 text-center`} data-testid="caught-up">
+          <p className="text-xl font-semibold tracking-tight">All caught up</p>
+          <p className="mt-1 text-[15px] text-muted">New comments show up here as they arrive, with a reply already drafted.</p>
+        </div>
+      )}
       {sections.map((s) => (
         <Section key={s.id} section={s} linkBase={linkBase} />
       ))}
@@ -79,13 +98,34 @@ async function CommentList() {
   );
 }
 
+// Sections that still need a person. With none, the inbox says so.
+const OPEN_WORK = new Set(["buyers", "complaints", "questions", "other", "drafting"]);
+
 function Section({ section, linkBase }: { section: InboxSection<CommentListItem>; linkBase: string }) {
+  const showPost = postTitleChanges(section.items.map((c) => c.postTitle));
+  const showLabel = showsLabelBadge(section.id);
+
+  const card = (c: CommentListItem, i: number) => (
+    <ReviewItem key={c.id} comment={c} linkBase={linkBase} showLabel={showLabel} showPost={showPost[i]} />
+  );
+  // Collapsed sections open in full; open ones show the first few, the rest behind "Show N more".
+  const first = section.collapsed ? section.items.length : shownAtFirst(section.id, section.items.length);
+  const hidden = section.items.length - first;
+  // Only rows on screen: a reply nobody has read is never approved in bulk.
+  const clean = section.collapsed ? [] : cleanDraftIds(section.items.slice(0, first));
+  // One panel per section, rows split by thin lines: no card inside a card.
   const list = (
-    <ul className="mt-3 space-y-3">
-      {section.items.map((c) => (
-        <ReviewItem key={c.id} comment={c} linkBase={linkBase} />
-      ))}
-    </ul>
+    <div className={`mt-3 overflow-hidden ${CARD}`}>
+      <ul className="divide-y divide-border/70">{section.items.slice(0, first).map(card)}</ul>
+      {hidden > 0 && (
+        <details className="group/more border-t border-border/70">
+          <summary className="cursor-pointer select-none list-none px-5 py-3 text-[15px] font-medium text-accent-text hover:bg-fill group-open/more:hidden">
+            {moreLabel(section.id, hidden)}
+          </summary>
+          <ul className="divide-y divide-border/70">{section.items.slice(first).map((c, i) => card(c, first + i))}</ul>
+        </details>
+      )}
+    </div>
   );
   // Spam and Done stay closed until asked for. <details> needs no client state.
   if (section.collapsed) {
@@ -105,6 +145,7 @@ function Section({ section, linkBase }: { section: InboxSection<CommentListItem>
         <span className="text-[15px] font-normal tabular-nums text-muted">
           {section.items.length}
         </span>
+        {clean.length >= 2 && <ApproveAll replyIds={clean} />}
       </h2>
       {list}
     </section>

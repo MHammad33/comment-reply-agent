@@ -14,9 +14,13 @@ export const POST_LEASE_MS = 2 * 60_000;
 // A lease that ran out counts as free. null also matches a missing field.
 const leaseFree = (now: Date) => ({ $or: [{ "post.leaseUntil": null }, { "post.leaseUntil": { $lte: now } }] });
 
-// Set on approve or edit: due at once.
-export function pendingPost(now: Date) {
-  return { state: "pending", attempts: 0, nextAt: now, leaseUntil: null, error: null, platformReplyId: null, url: null, at: null };
+// How long an approved reply waits before it goes out, so a slip can be undone.
+export const UNDO_MS = 10_000;
+
+// Set on approve or edit: due once the undo window is over.
+export function pendingPost(now: Date, delayMs = 0) {
+  const nextAt = new Date(now.getTime() + delayMs);
+  return { state: "pending", attempts: 0, nextAt, leaseUntil: null, error: null, platformReplyId: null, url: null, at: null };
 }
 
 export type PostPendingOptions = {

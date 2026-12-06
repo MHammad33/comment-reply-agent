@@ -208,3 +208,21 @@ describe("approve, edit, reject", () => {
     await expect(approveReply("nope")).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe("thin drafts in the inbox", () => {
+  it("marks a draft that is only a link and the brand sign-off, and only while it is a draft", async () => {
+    const { post } = await seedBrandAndPost();
+    const bare = await draftedComment(post._id, { draftText: "{{link}} - Brewline team" });
+    const good = await draftedComment(post._id); // "Get it here: {{link}} - Brewline team"
+
+    const byId = async () => new Map((await listComments()).map((c) => [c.id, c.reply]));
+    let replies = await byId();
+    expect(replies.get(String(bare.comment._id))!.thin).toBe("link_only");
+    expect(replies.get(String(good.comment._id))!.thin).toBeNull();
+
+    // Once a person decides, the flag is gone.
+    await editReply(bare.replyId, "Here it is, ships in 2 days: {{link}}");
+    replies = await byId();
+    expect(replies.get(String(bare.comment._id))!.thin).toBeNull();
+  });
+});
