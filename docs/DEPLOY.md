@@ -1,10 +1,69 @@
-# Deploy to Cloud Run
+# Deploy
+
+The live demo runs on **Vercel** (Hobby plan, free) with **MongoDB Atlas M0**
+(free): https://comment-reply-agent.vercel.app. Cloud Run is the containerized
+alternative, below. Google Cloud asked for a US$30 prepayment before billing
+would start, so the demo went to Vercel; the `Dockerfile` works for both
+Cloud Run and any other container host.
+
+## Vercel (live)
+
+Vercel builds the repo as a Next.js app (it ignores the `Dockerfile`) and
+redeploys on every push to `main`.
+
+**Atlas:** a separate Atlas project with one M0 cluster, a database user, and
+Network Access `0.0.0.0/0` (Vercel has no fixed outbound IP). The connection
+string has the database name in the path:
+`mongodb+srv://USER:PASS@cluster0.xxxx.mongodb.net/comment-reply-agent?retryWrites=true&w=majority`.
+
+**Environment variables** (Project → Settings → Environment Variables,
+Production):
+
+| Name | Value |
+| --- | --- |
+| `MONGODB_URI` | the Atlas string above |
+| `APP_BASE_URL` | `https://comment-reply-agent.vercel.app` (no trailing slash) |
+| `LLM_PROVIDER` | `groq` |
+| `GROQ_API_KEY` | server key |
+| `LLM_DAILY_CAP` | `200` |
+| `KEY_ENCRYPTION_SECRET` | random, `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `JOB_SECRET` | random, same command |
+
+`APP_BASE_URL` must match the production domain Vercel shows. If it does not,
+replies with a tracked link cannot be approved (409), by design. After changing
+any variable, redeploy for it to apply.
+
+**Seed and draft** from your machine, with only this terminal pointed at Atlas
+(so `.env.local` and the local dev server stay on Docker Mongo):
+
+```powershell
+$env:MONGODB_URI='mongodb+srv://...'
+npm.cmd run seed
+npm.cmd run draft
+```
+
+Then set the brand's **Product URL** in Settings on the live site (the demo
+uses `https://comment-reply-agent.vercel.app/sandbox`). Tracked links keep the
+URL they were created with, so set it before approving buy replies.
+
+**Limits on the free plan:**
+
+- Live updates: the comment stream ends every 4 minutes and the browser
+  reconnects, so the header briefly shows "Reconnecting".
+- Background job: Vercel Hobby cron runs at most daily. New sandbox comments
+  are drafted as they arrive without it. For retries and YouTube import, an
+  outside scheduler (for example cron-job.org) can `POST /api/jobs/tick` every
+  minute with the `x-job-secret: <JOB_SECRET>` header. Not set up yet.
+
+## Cloud Run (alternative)
 
 The app runs as one Cloud Run service built from the `Dockerfile` (Next.js
 standalone output, port 8080). MongoDB is Atlas. Nothing secret is in the
-image: every setting below is set on the service.
+image: every setting below is set on the service. Billing must be on for the
+project. Cap cost with `--max-instances 1` and a budget alert: an inbox tab
+left open keeps an instance busy through the live-update stream.
 
-## 1. One-time setup
+### 1. One-time setup
 
 ```sh
 gcloud auth login
@@ -17,7 +76,7 @@ Atlas: create a free cluster, a database user, and allow access from
 `0.0.0.0/0` (Cloud Run has no fixed outbound IP). Copy the connection string,
 with the database name `comment-reply-agent` in the path.
 
-## 2. Work out APP_BASE_URL before the first deploy
+### 2. Work out APP_BASE_URL before the first deploy
 
 Tracked links in posted replies are `APP_BASE_URL/r/<code>`, so this must be
 the public address. Cloud Run's address is predictable:
@@ -38,7 +97,7 @@ With `APP_BASE_URL` missing or pointing at localhost, the deployed app refuses
 to approve a reply that contains a link (409, with the reason), so no
 localhost link can reach a real comment.
 
-## 3. Secrets
+### 3. Secrets
 
 ```sh
 printf '%s' 'mongodb+srv://...'          | gcloud secrets create mongodb-uri --data-file=-
@@ -58,12 +117,13 @@ for s in mongodb-uri key-encryption-secret job-secret groq-api-key; do
 done
 ```
 
-## 4. Deploy
+### 4. Deploy
 
 From the repo root (Cloud Build builds the `Dockerfile`):
 
 ```sh
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --allow-unauthenticated \
+  --max-instances 1 \
   --set-env-vars "APP_BASE_URL=${APP_BASE_URL},LLM_PROVIDER=groq,LOG_LEVEL=info" \
   --set-secrets "MONGODB_URI=mongodb-uri:latest,KEY_ENCRYPTION_SECRET=key-encryption-secret:latest,JOB_SECRET=job-secret:latest,GROQ_API_KEY=groq-api-key:latest"
 ```
@@ -75,7 +135,7 @@ without a rebuild:
 gcloud run services update "$SERVICE" --region "$REGION" --update-env-vars "APP_BASE_URL=https://the-printed-url"
 ```
 
-## 5. Seed and check
+### 5. Seed and check
 
 Seed Atlas once from your machine:
 
@@ -86,7 +146,7 @@ MONGODB_URI='mongodb+srv://...' npm run seed
 Then open `APP_BASE_URL`, approve a buyer reply, open its tracked link, and
 confirm the Report counts the click.
 
-## Env vars on the service
+### Env vars on the service
 
 | Name | How | Notes |
 | --- | --- | --- |
