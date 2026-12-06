@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { appBaseUrl, hasLinkPlaceholder, lengthWithLinks, newSlug, shortUrl } from "./links";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { appBaseUrl, hasLinkPlaceholder, lengthWithLinks, newSlug, publicBaseUrlProblem, shortUrl } from "./links";
 
 describe("newSlug", () => {
   it("is 8 base62 characters", () => {
@@ -25,6 +25,33 @@ describe("base URL and short links", () => {
     delete process.env.APP_BASE_URL;
     expect(appBaseUrl()).toBe("http://localhost:3000");
     process.env.APP_BASE_URL = saved;
+  });
+});
+
+describe("publicBaseUrlProblem", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("never blocks outside production", () => {
+    vi.stubEnv("APP_BASE_URL", "");
+    expect(publicBaseUrlProblem()).toBeNull();
+  });
+
+  it("blocks a missing or local base URL in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_BASE_URL", "");
+    expect(publicBaseUrlProblem()).toMatch(/not set/);
+    for (const local of ["http://localhost:3000", "http://127.0.0.1:8080/", "http://0.0.0.0:8080"]) {
+      vi.stubEnv("APP_BASE_URL", local);
+      expect(publicBaseUrlProblem()).toMatch(/nobody outside/);
+    }
+  });
+
+  it("accepts a public URL in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_BASE_URL", "https://comment-reply-agent-123456789.europe-west1.run.app");
+    expect(publicBaseUrlProblem()).toBeNull();
+    vi.stubEnv("APP_BASE_URL", "https://localhost.example.com");
+    expect(publicBaseUrlProblem()).toBeNull();
   });
 });
 

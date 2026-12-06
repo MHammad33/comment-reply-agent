@@ -1,0 +1,14 @@
+# Secrets never go in the image: Cloud Run sets them at runtime.
+.env*
+!.env.example
+
+node_modules
+.next
+coverage
+.git
+.github
+.claude
+*.tsbuildinfo
+npm-debug.log*
+Dockerfile
+.dockerignore
