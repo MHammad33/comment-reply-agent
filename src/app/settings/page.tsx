@@ -13,8 +13,8 @@ export default function SettingsPage() {
   return (
     <>
     <AppHeader current="/settings" />
-    <main className="mx-auto w-full max-w-3xl px-6 pt-10 pb-16">
-      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Settings</h1>
+    <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
+      <h1 className="text-[28px] font-bold sm:text-[34px] leading-tight tracking-tight">Settings</h1>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading settings...</p>}>
         <SettingsContent />
       </Suspense>
@@ -50,7 +50,7 @@ async function SettingsContent() {
 
   return (
     <div className="mt-8 space-y-8">
-      <section className={`${CARD} p-6`}>
+      <section className={`${CARD} p-5 sm:p-6`}>
         <h2 className="text-xl font-semibold tracking-tight">AI provider</h2>
         <p className="mt-1 text-[15px] text-muted">
           Your key is encrypted and kept only in a cookie in this browser. It is never stored on the server or
@@ -74,7 +74,7 @@ async function SettingsContent() {
         <LlmForm providers={providers} current={describeVisitorSettings(visitor)} />
       </section>
 
-      <section className={`${CARD} p-6`}>
+      <section className={`${CARD} p-5 sm:p-6`}>
         <h2 className="text-xl font-semibold tracking-tight">Brand voice and facts: {brand.name}</h2>
         <p className="mt-1 text-[15px] text-muted">
           Voice and fact changes apply to new drafts. Use Regenerate on a comment to redraft it. A new product URL applies to links created after you save.

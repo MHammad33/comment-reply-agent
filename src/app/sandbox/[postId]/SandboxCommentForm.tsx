@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "../../ui/Button";
 
 const field =
-  "w-full rounded-xl bg-fill px-3.5 py-2.5 text-[15px] outline-none transition focus:bg-surface focus:ring-3 focus:ring-accent/40";
+  "w-full rounded-xl bg-fill px-3.5 py-2.5 text-base outline-none sm:text-[15px] transition focus:bg-surface focus:ring-3 focus:ring-accent/40";
 
 // A visitor comments as a customer. The comment goes into Brewline's inbox,
 // gets drafted, and its reply shows up here once the team approves it.

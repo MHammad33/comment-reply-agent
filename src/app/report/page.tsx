@@ -11,8 +11,8 @@ export default function ReportPage() {
   return (
     <>
     <AppHeader current="/report" />
-    <main className="mx-auto w-full max-w-3xl px-6 pt-10 pb-16">
-      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Report</h1>
+    <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
+      <h1 className="text-[28px] font-bold sm:text-[34px] leading-tight tracking-tight">Report</h1>
       <p className="mt-1 text-[15px] text-muted">What the replies did for Brewline in the last 7 days. Reload to update.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading the report...</p>}>
         <Stats />
@@ -85,6 +85,7 @@ async function Stats() {
         <h2 className="text-xl font-semibold tracking-tight">Newest links</h2>
         <Table
           head={["Link", "Reply to", "Label", "Clicks", "Last click"]}
+          desktopOnly={[2, 4]}
           rows={stats.recentLinks.map((l) => [
             `/r/${l.slug}`,
             l.authorName,
@@ -101,23 +102,25 @@ async function Stats() {
 
 function Tile({ label, value, hint }: { label: string; value: string | number; hint: string | null }) {
   return (
-    <div className={`${CARD} p-5`}>
+    <div className={`${CARD} p-4 sm:p-5`}>
       <div className="text-[13px] font-medium text-muted">{label}</div>
-      <div className="mt-1 text-[34px] font-semibold leading-none tracking-tight tabular-nums">{value}</div>
+      <div className="mt-1 text-[28px] font-semibold leading-none sm:text-[34px] tracking-tight tabular-nums">{value}</div>
       {hint && <div className="mt-2 text-[13px] text-muted">{hint}</div>}
     </div>
   );
 }
 
-function Table({ head, rows, empty }: { head: string[]; rows: (string | number)[][]; empty: string }) {
+// desktopOnly: column indexes left out on phones, so the table fits without scrolling sideways.
+function Table({ head, rows, empty, desktopOnly = [] }: { head: string[]; rows: (string | number)[][]; empty: string; desktopOnly?: number[] }) {
+  const hide = (j: number) => (desktopOnly.includes(j) ? "hidden sm:table-cell" : "");
   if (rows.length === 0) return <p className="mt-3 text-muted">{empty}</p>;
   return (
     <div className={`mt-3 overflow-x-auto ${CARD}`}>
       <table className="w-full border-collapse">
         <thead>
           <tr className="border-b border-border text-left text-[13px] text-muted">
-            {head.map((h) => (
-              <th key={h} className="px-4 py-2.5 font-medium">
+            {head.map((h, j) => (
+              <th key={h} className={`px-3 py-2.5 font-medium sm:px-4 ${hide(j)}`}>
                 {h}
               </th>
             ))}
@@ -127,7 +130,7 @@ function Table({ head, rows, empty }: { head: string[]; rows: (string | number)[
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-border last:border-0">
               {r.map((cell, j) => (
-                <td key={j} className={`px-4 py-3 ${typeof cell === "number" ? "tabular-nums" : ""}`}>
+                <td key={j} className={`px-3 py-3 break-words sm:px-4 ${typeof cell === "number" ? "tabular-nums" : ""} ${hide(j)}`}>
                   {cell}
                 </td>
               ))}

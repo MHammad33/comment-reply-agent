@@ -24,8 +24,8 @@ export default function Home() {
   return (
     <>
     <AppHeader current="/" />
-    <main className="mx-auto w-full max-w-3xl px-6 pt-10 pb-16">
-      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Inbox</h1>
+    <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
+      <h1 className="text-[28px] font-bold sm:text-[34px] leading-tight tracking-tight">Inbox</h1>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[15px] text-muted">Review AI drafted replies for Brewline</p>
         <a href="/sandbox" target="_blank" className="text-[15px] font-medium text-accent-text hover:underline">

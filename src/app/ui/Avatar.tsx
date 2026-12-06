@@ -9,13 +9,13 @@ const COLORS = [
 
 // The first letter of the name, on a colour picked from the name, so the same
 // person always gets the same colour.
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, size = "md", className = "" }: { name: string; size?: "sm" | "md"; className?: string }) {
   const clean = name.replace(/^@/, "").trim();
   const initial = (clean[0] ?? "?").toUpperCase();
   let hash = 0;
   for (const ch of clean) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return (
-    <span aria-hidden className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${COLORS[hash % COLORS.length]}`}>
+    <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${size === "sm" ? "h-6 w-6 text-xs" : "h-8 w-8 text-sm"} ${COLORS[hash % COLORS.length]} ${className}`}>
       {initial}
     </span>
   );
