@@ -7,13 +7,14 @@ import { PROVIDERS } from "@/lib/ai/providers";
 import { dailyCap, serverKeyCallsToday } from "@/lib/ai/usageCap";
 import { BrandForm, LlmForm } from "./forms";
 import { AppHeader } from "../ui/AppHeader";
+import { CARD } from "../ui/Card";
 
 export default function SettingsPage() {
   return (
     <>
     <AppHeader current="/settings" />
-    <main className="mx-auto w-full max-w-3xl px-6 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+    <main className="mx-auto w-full max-w-3xl px-6 pt-10 pb-16">
+      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Settings</h1>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading settings...</p>}>
         <SettingsContent />
       </Suspense>
@@ -48,14 +49,14 @@ async function SettingsContent() {
   }));
 
   return (
-    <div className="mt-6 space-y-6">
-      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
-        <h2 className="text-lg font-semibold">AI provider</h2>
-        <p className="mt-1 text-sm text-muted">
+    <div className="mt-8 space-y-8">
+      <section className={`${CARD} p-6`}>
+        <h2 className="text-xl font-semibold tracking-tight">AI provider</h2>
+        <p className="mt-1 text-[15px] text-muted">
           Your key is encrypted and kept only in a cookie in this browser. It is never stored on the server or
           shown again.
         </p>
-        <p className="mt-3 text-sm">
+        <p className="mt-4 rounded-xl bg-fill px-4 py-3 text-[15px]">
           {active ? (
             <>
               Now using <strong>{active.provider}</strong> ({active.model}) with{" "}
@@ -67,15 +68,15 @@ async function SettingsContent() {
               .
             </>
           ) : (
-            <span className="text-red-700 dark:text-red-300">{activeError}</span>
+            <span className="text-danger">{activeError}</span>
           )}
         </p>
         <LlmForm providers={providers} current={describeVisitorSettings(visitor)} />
       </section>
 
-      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
-        <h2 className="text-lg font-semibold">Brand voice and facts: {brand.name}</h2>
-        <p className="mt-1 text-sm text-muted">
+      <section className={`${CARD} p-6`}>
+        <h2 className="text-xl font-semibold tracking-tight">Brand voice and facts: {brand.name}</h2>
+        <p className="mt-1 text-[15px] text-muted">
           Voice and fact changes apply to new drafts. Use Regenerate on a comment to redraft it. A new product URL applies to links created after you save.
         </p>
         <BrandForm voice={brand.voice} facts={brand.facts} signOff={brand.signOff} productUrl={brand.productUrl} />

@@ -18,9 +18,9 @@ async function send(url: string, method: string, body?: unknown) {
 }
 
 const input =
-  "mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-normal outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-400/30";
-const label = "block font-medium";
-const messageTone = (ok: boolean) => (ok ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300");
+  "mt-1.5 w-full rounded-xl bg-fill px-3.5 py-2.5 text-[15px] font-normal outline-none transition focus:bg-surface focus:ring-3 focus:ring-accent/40";
+const label = "block text-[13px] font-semibold";
+const messageTone = (ok: boolean) => (ok ? "text-success" : "text-danger");
 
 export function LlmForm({ providers, current }: { providers: Provider[]; current: Current }) {
   const router = useRouter();

@@ -5,17 +5,18 @@ import { appBaseUrl } from "@/lib/links";
 import { buildInbox, collapsedLabel, summaryParts, type InboxSection } from "@/lib/inbox";
 import { ReviewItem } from "./ReviewItem";
 import { AppHeader } from "./ui/AppHeader";
+import { CARD } from "./ui/Card";
 import { errInfo, logger } from "@/lib/log";
 
 export default function Home() {
   return (
     <>
     <AppHeader current="/" />
-    <main className="mx-auto w-full max-w-3xl px-6 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Inbox</h1>
+    <main className="mx-auto w-full max-w-3xl px-6 pt-10 pb-16">
+      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Inbox</h1>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm text-muted">Review AI drafted replies for Brewline</p>
-        <a href="/sandbox" target="_blank" className="text-sm font-medium underline underline-offset-2">
+        <p className="text-[15px] text-muted">Review AI drafted replies for Brewline</p>
+        <a href="/sandbox" target="_blank" className="text-[15px] font-medium text-accent-text hover:underline">
           Comment as a customer on the sandbox post ↗
         </a>
       </div>
@@ -38,7 +39,7 @@ async function CommentList() {
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
-      <p className="mt-6 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+      <p className="mt-6 rounded-xl bg-red-500/10 p-4 text-sm text-danger">
         Could not load comments. Is MongoDB running? Check MONGODB_URI in .env.local.
       </p>
     );
@@ -56,10 +57,10 @@ async function CommentList() {
   return (
     <>
       <p
-        className={`mt-6 rounded-xl border px-4 py-3 text-sm ${
+        className={`mt-6 rounded-2xl px-5 py-4 text-[15px] ${
           summary.buyers
-            ? "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100"
-            : "border-border bg-surface"
+            ? "bg-emerald-500/12 text-emerald-950 dark:text-emerald-100"
+            : CARD
         }`}
         data-testid="inbox-summary"
       >
@@ -89,8 +90,8 @@ function Section({ section, linkBase }: { section: InboxSection<CommentListItem>
   // Spam and Done stay closed until asked for. <details> needs no client state.
   if (section.collapsed) {
     return (
-      <details className="group mt-8" id={section.id}>
-        <summary className="cursor-pointer select-none text-sm font-medium text-muted hover:text-foreground">
+      <details className="group mt-10" id={section.id}>
+        <summary className="cursor-pointer select-none text-[15px] font-medium text-accent-text hover:underline">
           {collapsedLabel(section.id, section.items.length)}
         </summary>
         {list}
@@ -98,10 +99,10 @@ function Section({ section, linkBase }: { section: InboxSection<CommentListItem>
     );
   }
   return (
-    <section className="mt-8" id={section.id} aria-label={section.title}>
-      <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
+    <section className="mt-10" id={section.id} aria-label={section.title}>
+      <h2 className="flex items-baseline gap-2 text-xl font-semibold tracking-tight">
         {section.title}
-        <span className="rounded-full bg-zinc-200/70 px-2 py-0.5 text-xs font-medium normal-case tracking-normal text-foreground dark:bg-zinc-800">
+        <span className="text-[15px] font-normal tabular-nums text-muted">
           {section.items.length}
         </span>
       </h2>

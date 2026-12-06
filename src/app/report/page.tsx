@@ -4,15 +4,16 @@ import { getClickStats, type ClickStats } from "@/lib/clicks";
 import { labelName } from "@/lib/labels";
 import { formatDuration, getReport, type Report } from "@/lib/report";
 import { AppHeader } from "../ui/AppHeader";
+import { CARD } from "../ui/Card";
 import { errInfo, logger } from "@/lib/log";
 
 export default function ReportPage() {
   return (
     <>
     <AppHeader current="/report" />
-    <main className="mx-auto w-full max-w-3xl px-6 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Report</h1>
-      <p className="mt-1 text-sm text-muted">What the replies did for Brewline in the last 7 days. Reload to update.</p>
+    <main className="mx-auto w-full max-w-3xl px-6 pt-10 pb-16">
+      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Report</h1>
+      <p className="mt-1 text-[15px] text-muted">What the replies did for Brewline in the last 7 days. Reload to update.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading the report...</p>}>
         <Stats />
       </Suspense>
@@ -31,7 +32,7 @@ async function Stats() {
   } catch (err) {
     logger.error({ event: "page.error", page: "/report", err: errInfo(err) }, "Failed to load the report");
     return (
-      <p className="mt-6 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+      <p className="mt-6 rounded-xl bg-red-500/10 p-4 text-sm text-danger">
         Could not load the report. Is MongoDB running?
       </p>
     );
@@ -39,7 +40,7 @@ async function Stats() {
   const none = "–";
 
   return (
-    <div className="mt-6 space-y-8 text-sm">
+    <div className="mt-8 space-y-10 text-[15px]">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="report-tiles">
         <Tile label="Replies sent" value={report.repliesSent} hint={report.repliesSent ? null : "Approve a reply to see this"} />
         <Tile
@@ -54,7 +55,7 @@ async function Stats() {
           hint={report.withoutEdits === null ? "Approve a reply to see this" : "Drafts sent as written"}
         />
       </div>
-      <p className="text-base" data-testid="report-buyers">
+      <p className="text-[17px]" data-testid="report-buyers">
         <span className="font-semibold">
           {report.buyersAnswered} {report.buyersAnswered === 1 ? "buyer" : "buyers"} answered
         </span>
@@ -67,7 +68,7 @@ async function Stats() {
       </p>
 
       <section>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Clicks by label (all time)</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Clicks by label (all time)</h2>
         <Table
           head={["Label", "Clicks"]}
           rows={stats.byLabel.map((r) => [labelName(r.label), r.clicks])}
@@ -76,12 +77,12 @@ async function Stats() {
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Clicks by post (all time)</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Clicks by post (all time)</h2>
         <Table head={["Post", "Clicks"]} rows={stats.byPost.map((r) => [r.title, r.clicks])} empty="No clicks yet." />
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Newest links</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Newest links</h2>
         <Table
           head={["Link", "Reply to", "Label", "Clicks", "Last click"]}
           rows={stats.recentLinks.map((l) => [
@@ -100,23 +101,23 @@ async function Stats() {
 
 function Tile({ label, value, hint }: { label: string; value: string | number; hint: string | null }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-      <div className="text-2xl font-semibold tracking-tight">{value}</div>
-      <div className="mt-0.5 font-medium">{label}</div>
-      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
+    <div className={`${CARD} p-5`}>
+      <div className="text-[13px] font-medium text-muted">{label}</div>
+      <div className="mt-1 text-[34px] font-semibold leading-none tracking-tight tabular-nums">{value}</div>
+      {hint && <div className="mt-2 text-[13px] text-muted">{hint}</div>}
     </div>
   );
 }
 
 function Table({ head, rows, empty }: { head: string[]; rows: (string | number)[][]; empty: string }) {
-  if (rows.length === 0) return <p className="mt-2 text-muted">{empty}</p>;
+  if (rows.length === 0) return <p className="mt-3 text-muted">{empty}</p>;
   return (
-    <div className="mt-2 overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
+    <div className={`mt-3 overflow-x-auto ${CARD}`}>
       <table className="w-full border-collapse">
         <thead>
-          <tr className="border-b border-border bg-zinc-50 text-left text-xs uppercase tracking-wide text-muted dark:bg-zinc-800/40">
+          <tr className="border-b border-border text-left text-[13px] text-muted">
             {head.map((h) => (
-              <th key={h} className="px-3 py-2 font-medium">
+              <th key={h} className="px-4 py-2.5 font-medium">
                 {h}
               </th>
             ))}
@@ -126,7 +127,7 @@ function Table({ head, rows, empty }: { head: string[]; rows: (string | number)[
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-border last:border-0">
               {r.map((cell, j) => (
-                <td key={j} className={`px-3 py-2 ${typeof cell === "number" ? "tabular-nums" : ""}`}>
+                <td key={j} className={`px-4 py-3 ${typeof cell === "number" ? "tabular-nums" : ""}`}>
                   {cell}
                 </td>
               ))}

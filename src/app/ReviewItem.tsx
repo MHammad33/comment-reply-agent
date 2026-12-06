@@ -7,6 +7,7 @@ import { formatWait, type DraftingState } from "@/lib/drafting/state";
 import { Avatar } from "./ui/Avatar";
 import { Badge, LabelBadge, type BadgeTone } from "./ui/Badge";
 import { Button } from "./ui/Button";
+import { CARD } from "./ui/Card";
 import { useNow } from "./ui/clock";
 import { ReplyText } from "./ui/ReplyText";
 import { TimeAgo } from "./ui/TimeAgo";
@@ -60,33 +61,31 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
   const decided = reply?.status === "approved" || reply?.status === "edited";
 
   return (
-    <li className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+    <li className={`${CARD} p-5`}>
       <div className="flex items-start gap-3">
         <Avatar name={comment.authorName} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
             <span className="font-semibold">{comment.authorName}</span>
             <TimeAgo iso={comment.createdAt} className="text-xs text-muted" />
             {comment.label && <LabelBadge label={comment.label} />}
             {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
           </div>
-          <div className="truncate text-xs text-muted">on {comment.postTitle}</div>
-          <p className="mt-2 whitespace-pre-line break-words">{comment.text}</p>
+          <div className="truncate text-[13px] text-muted">on {comment.postTitle}</div>
+          <p className="mt-2 whitespace-pre-line break-words text-[17px] leading-snug">{comment.text}</p>
 
           {drafting && <DraftingLine drafting={drafting} />}
 
           {reply && (
             <div
-              className={`mt-3 rounded-lg border p-3 text-sm ${
-                decided
-                  ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/20 dark:bg-emerald-500/5"
-                  : "border-border bg-zinc-50 dark:bg-zinc-800/40"
+              className={`mt-4 rounded-xl p-4 text-[15px] leading-relaxed ${
+                decided ? "bg-emerald-500/10" : "bg-fill"
               }`}
             >
-              <div className="mb-1 text-xs font-medium text-muted">{decided ? (reply.status === "edited" ? "Your edited reply" : "Approved reply") : "Suggested reply"}</div>
+              <div className="mb-1.5 text-[13px] font-semibold text-muted">{decided ? (reply.status === "edited" ? "Your edited reply" : "Approved reply") : "Suggested reply"}</div>
               {editing ? (
                 <textarea
-                  className="w-full rounded-md border border-border bg-surface p-2 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-400/30"
+                  className="w-full rounded-lg bg-surface p-3 outline-none ring-1 ring-border focus:ring-3 focus:ring-accent/40"
                   rows={3}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
@@ -103,13 +102,13 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
               )}
               {reply.status === "draft" && reply.flags.length > 0 && !editing && (
                 <p
-                  className="mt-2 font-medium text-amber-800 dark:text-amber-300"
+                  className="mt-2 font-medium text-warning"
                   title="The draft talks about these. Check them against your facts before approving."
                 >
                   Check: {reply.flags.join(", ")}
                 </p>
               )}
-              <p className="mt-2 text-xs text-muted">
+              <p className="mt-3 text-[13px] text-muted">
                 Why: {reply.reason} <span className="whitespace-nowrap">({reply.provider}, {reply.latencyMs} ms)</span>
               </p>
             </div>
@@ -120,7 +119,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
       )}
 
       {undecided && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {!reply && drafting?.state === "needs_attention" && (
             <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
               Draft reply
@@ -162,7 +161,7 @@ export function ReviewItem({ comment, linkBase }: { comment: CommentListItem; li
           )}
         </div>
       )}
-      {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         </div>
       </div>
     </li>
@@ -185,7 +184,7 @@ const CHIP: Record<DraftingState["state"], BadgeTone> = {
 function DraftingLine({ drafting }: { drafting: DraftingState }) {
   const now = useNow();
   if (drafting.state === "needs_attention") {
-    return <p className="mt-2 text-sm text-red-700 dark:text-red-300">Needs attention: {drafting.message}</p>;
+    return <p className="mt-2 text-sm text-danger">Needs attention: {drafting.message}</p>;
   }
   if (drafting.state !== "waiting") {
     return <p className="mt-2 text-sm text-muted">{drafting.message}</p>;
@@ -201,7 +200,7 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
         ? `, retrying in ${left <= 60_000 ? "" : "about "}${formatWait(left)}`
         : `, resumes at ${until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   return (
-    <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
+    <p className="mt-2 text-sm text-warning">
       {drafting.message}
       {when}
     </p>
@@ -219,7 +218,7 @@ function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; o
           <Badge tone="green">Posted</Badge>
           <span className="text-muted" suppressHydrationWarning>at {at(post.at)}</span>
           {post.url && (
-            <a href={post.url} target="_blank" rel="noopener noreferrer" className="underline">
+            <a href={post.url} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-text hover:underline">
               View reply
             </a>
           )}
@@ -229,13 +228,13 @@ function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; o
       {waiting && (
         <>
           <Badge tone="amber">Waiting</Badge>
-          <span className="text-amber-800 dark:text-amber-300">{post.error}</span>
+          <span className="text-warning">{post.error}</span>
         </>
       )}
       {post.state === "failed" && (
         <>
           <Badge tone="red">Not posted</Badge>
-          <span className="text-red-700 dark:text-red-300">{post.error}</span>
+          <span className="text-danger">{post.error}</span>
           <Button disabled={busy} onClick={onRetry}>
             Retry posting
           </Button>
