@@ -25,13 +25,13 @@ export function ApproveAll({ replyIds }: { replyIds: string[] }) {
 
   return (
     <span className="ml-auto flex items-center gap-2 normal-case tracking-normal">
-      {error && <span className="text-xs font-normal text-red-700 dark:text-red-300">{error}</span>}
+      {error && <span className="text-xs font-normal text-danger">{error}</span>}
       <button
         type="button"
         disabled={busy}
         onClick={approveAll}
         title="Drafts with no warning on them. Each can still be undone for a few seconds."
-        className="rounded-md px-2 py-1 text-xs font-medium text-foreground hover:bg-zinc-100 disabled:opacity-50 dark:hover:bg-zinc-800"
+        className="rounded-full px-3 py-1 text-[13px] font-medium text-accent-text hover:bg-fill disabled:opacity-40"
       >
         {busy ? "Approving…" : `Approve ${replyIds.length} without warnings`}
       </button>

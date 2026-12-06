@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "../../ui/Button";
 
 const field =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-400/30";
+  "w-full rounded-xl bg-fill px-3.5 py-2.5 text-[15px] outline-none transition focus:bg-surface focus:ring-3 focus:ring-accent/40";
 
 // A visitor comments as a customer. The comment goes into Brewline's inbox,
 // gets drafted, and its reply shows up here once the team approves it.
@@ -61,7 +61,7 @@ export function SandboxCommentForm({ postId }: { postId: string }) {
           {busy ? "Posting..." : "Comment"}
         </Button>
         {message && (
-          <p role="status" className={`text-sm ${message.ok ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300"}`}>
+          <p role="status" className={`text-sm ${message.ok ? "text-success" : "text-danger"}`}>
             {message.text}{" "}
             {message.ok && (
               <a href="/" target="_blank" className="underline underline-offset-2">

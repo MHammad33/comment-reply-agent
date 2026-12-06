@@ -10,14 +10,14 @@ export function ReplyText({ text, linkBase, clickable }: { text: string; linkBas
       {text.split(parts).map((part, i) => {
         if (part === "{{link}}") {
           return (
-            <span key={i} className="rounded bg-zinc-500/15 px-1.5 py-0.5 text-xs" title="Becomes a tracked link on approval">
+            <span key={i} className="rounded-md bg-accent/12 px-1.5 py-0.5 text-[13px] font-medium text-accent-text" title="Becomes a tracked link on approval">
               [tracked link]
             </span>
           );
         }
         if (i % 2 === 1 && clickable) {
           return (
-            <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="font-medium text-sky-700 underline underline-offset-2 dark:text-sky-300">
+            <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-text hover:underline">
               {part}
             </a>
           );

@@ -78,37 +78,37 @@ export function ReviewItem({
 
   return (
     <li
-      className="px-4 py-4 outline-none focus:bg-zinc-50 focus:shadow-[inset_3px_0_0_0_var(--color-zinc-400)] dark:focus:bg-zinc-800/40"
+      className="px-5 py-4 outline-none transition-colors focus:bg-accent/[0.06] focus:shadow-[inset_3px_0_0_0_var(--color-accent)]"
       tabIndex={-1}
       data-row
     >
       <div className="flex items-start gap-3">
         <Avatar name={comment.authorName} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
             <span className="font-semibold">{comment.authorName}</span>
-            <TimeAgo iso={comment.createdAt} className="text-xs text-muted" />
-            <span className="text-xs text-muted">· {comment.platform === "youtube" ? "YouTube" : "Sandbox"}</span>
+            <TimeAgo iso={comment.createdAt} className="text-[13px] text-muted" />
+            <span className="text-[13px] text-muted">· {comment.platform === "youtube" ? "YouTube" : "Sandbox"}</span>
             {showLabel && comment.label && <LabelBadge label={comment.label} />}
             {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
           </div>
-          {showPost && <div className="truncate text-xs text-muted">on {comment.postTitle}</div>}
-          <p className="mt-2 whitespace-pre-line break-words">{comment.text}</p>
+          {showPost && <div className="truncate text-[13px] text-muted">on {comment.postTitle}</div>}
+          <p className="mt-1.5 whitespace-pre-line break-words text-[17px] leading-snug">{comment.text}</p>
 
           {drafting && <DraftingLine drafting={drafting} />}
 
           {reply && (
             <div
-              className={`mt-3 border-l-2 pl-3 text-sm ${
-                decided ? "border-emerald-400 dark:border-emerald-500/60" : "border-zinc-300 dark:border-zinc-600"
+              className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${
+                decided ? "bg-emerald-500/10" : "bg-fill"
               }`}
             >
               {decided && (
-                <div className="mb-1 text-xs font-medium text-muted">{reply.status === "edited" ? "Your edited reply" : "Approved reply"}</div>
+                <div className="mb-1 text-[13px] font-semibold text-muted">{reply.status === "edited" ? "Your edited reply" : "Approved reply"}</div>
               )}
               {editing ? (
                 <textarea
-                  className="w-full rounded-md border border-border bg-surface p-2 outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-400/30"
+                  className="w-full rounded-lg bg-surface p-3 outline-none ring-1 ring-border focus:ring-3 focus:ring-accent/40"
                   rows={3}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
@@ -126,14 +126,14 @@ export function ReviewItem({
               {/* Two levels: red means do not approve as is, amber means check a fact first.
                   "Why?" only comes with a warning; on a plain draft it is noise. */}
               {(thin || checks.length > 0) && (
-                <p className="mt-1.5 text-xs">
+                <p className="mt-2 text-[13px]">
                   {thin ? (
-                    <span className="font-medium text-red-700 dark:text-red-300" data-testid="thin-draft">
+                    <span className="font-medium text-danger" data-testid="thin-draft">
                       {THIN_MESSAGE[thin]}
                     </span>
                   ) : (
                     <span
-                      className="font-medium text-amber-700 dark:text-amber-300"
+                      className="font-medium text-warning"
                       title="The draft talks about these. Check them against your facts before approving."
                     >
                       Check facts: {checks.join(", ")}
@@ -171,7 +171,7 @@ export function ReviewItem({
       )}
 
       {undecided && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {!reply && drafting?.state === "needs_attention" && (
             <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
               Draft reply
@@ -215,7 +215,7 @@ export function ReviewItem({
           )}
         </div>
       )}
-      {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         </div>
       </div>
     </li>
@@ -238,7 +238,7 @@ const CHIP: Record<DraftingState["state"], BadgeTone> = {
 function DraftingLine({ drafting }: { drafting: DraftingState }) {
   const now = useNow();
   if (drafting.state === "needs_attention") {
-    return <p className="mt-2 text-sm text-red-700 dark:text-red-300">Needs attention: {drafting.message}</p>;
+    return <p className="mt-2 text-sm text-danger">Needs attention: {drafting.message}</p>;
   }
   if (drafting.state !== "waiting") {
     return <p className="mt-2 text-sm text-muted">{drafting.message}</p>;
@@ -254,7 +254,7 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
         ? `, retrying in ${left <= 60_000 ? "" : "about "}${formatWait(left)}`
         : `, resumes at ${until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   return (
-    <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
+    <p className="mt-2 text-sm text-warning">
       {drafting.message}
       {when}
     </p>
@@ -301,13 +301,13 @@ function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; o
       {waiting && (
         <>
           <Badge tone="amber">Waiting</Badge>
-          <span className="text-amber-800 dark:text-amber-300">{post.error}</span>
+          <span className="text-warning">{post.error}</span>
         </>
       )}
       {post.state === "failed" && (
         <>
           <Badge tone="red">Not posted</Badge>
-          <span className="text-red-700 dark:text-red-300">{post.error}</span>
+          <span className="text-danger">{post.error}</span>
           <Button disabled={busy} onClick={onRetry}>
             Retry posting
           </Button>
