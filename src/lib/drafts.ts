@@ -178,7 +178,9 @@ const MAX_REPLY_LENGTH = 1000;
 
 // Only a reply still in "draft" can be decided. The status filter in the
 // update makes this atomic: two clicks cannot both win.
-async function decide(replyId: string, decision: Decision, text?: string) {
+// delayMs: how long the reply waits before posting (the undo window). The
+// routes pass UNDO_MS; scripts and tests post at once.
+async function decide(replyId: string, decision: Decision, text?: string, delayMs = 0) {
   assertId(replyId, "Reply");
   await connectDb();
 
@@ -190,12 +192,12 @@ async function decide(replyId: string, decision: Decision, text?: string) {
     // Approve exactly the text the reviewer saw. If a regenerate changed it
     // in between, the filter misses and the reviewer gets a 409.
     filter.draftText = current?.draftText ?? { $ne: null };
-    update = { status: "approved", finalText: current?.draftText ?? null, post: pendingPost(new Date()) };
+    update = { status: "approved", finalText: current?.draftText ?? null, post: pendingPost(new Date(), delayMs) };
   } else if (decision === "edit") {
     const clean = (text ?? "").trim();
     if (!clean) throw badRequest("Reply text cannot be empty");
     if (clean.length > MAX_REPLY_LENGTH) throw badRequest(`Reply text is too long (max ${MAX_REPLY_LENGTH} characters)`);
-    update = { status: "edited", finalText: clean, post: pendingPost(new Date()) };
+    update = { status: "edited", finalText: clean, post: pendingPost(new Date(), delayMs) };
   } else {
     update = { status: "rejected", finalText: null };
   }
@@ -232,6 +234,27 @@ async function decide(replyId: string, decision: Decision, text?: string) {
   };
 }
 
-export const approveReply = (replyId: string) => decide(replyId, "approve");
-export const editReply = (replyId: string, text: string) => decide(replyId, "edit", text);
+// Takes an approval back while the reply has not started posting: it is a
+// draft again, as if never approved. The claim in the posting queue and this
+// update both need "pending" with no attempt yet, so only one of them wins.
+// An edit is dropped too; the tracked link made for it stays unused.
+export async function undoDecision(replyId: string) {
+  assertId(replyId, "Reply");
+  await connectDb();
+  const reply = await Reply.findOneAndUpdate(
+    { _id: replyId, status: { $in: ["approved", "edited"] }, "post.state": "pending", "post.attempts": 0 },
+    { $set: { status: "draft", finalText: null, post: null, decidedAt: null } },
+    { returnDocument: "after" },
+  );
+  if (!reply) {
+    const existing = await Reply.findById(replyId).lean();
+    if (!existing) throw notFound("Reply not found");
+    throw conflict(existing.status === "draft" ? "Reply is not approved" : "Too late to undo: the reply is already being posted.");
+  }
+  await Comment.updateOne({ _id: reply.commentId, status: "approved" }, { status: "drafted" });
+  return { id: String(reply._id), status: reply.status as ReplyStatus };
+}
+
+export const approveReply = (replyId: string, delayMs = 0) => decide(replyId, "approve", undefined, delayMs);
+export const editReply = (replyId: string, text: string, delayMs = 0) => decide(replyId, "edit", text, delayMs);
 export const rejectReply = (replyId: string) => decide(replyId, "reject");

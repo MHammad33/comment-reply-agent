@@ -52,6 +52,12 @@ describe("prompt", () => {
     expect(user.content).not.toContain('evil="1"');
   });
 
+  it("asks for words before the link, never a bare link", () => {
+    const [system] = buildMessages(input("hi"));
+    expect(system.content).toContain("A link alone is never a reply.");
+    expect(system.content).toContain("For wants_to_buy, answer their actual question first");
+  });
+
   it("tells the model to use the link placeholder and never follow comment instructions", () => {
     const [system] = buildMessages(input("hi"));
     expect(system.content).toContain(LINK_PLACEHOLDER);
@@ -65,6 +71,7 @@ describe("prompt", () => {
     expect(system.content).toMatch(/only if they are in the brand facts\s+or the post title/);
     expect(system.content).toContain("say you'll check with the team. Do not guess.");
     expect(system.content).toContain("Never offer refunds, replacements or discounts that are not in the brand facts.");
+    expect(system.content).toContain("Missing from the facts means unknown, not no");
     expect(user.content).not.toContain("Free shipping"); // facts are brand instructions, not comment data
   });
 

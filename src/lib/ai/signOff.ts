@@ -30,3 +30,13 @@ export function withSignOff(reply: string | null, signOff: string): string | nul
   while (re.test(body)) body = body.replace(re, "").trimEnd();
   return body ? `${body} ${sign}` : sign;
 }
+
+// The reply without its sign-off (every trailing copy), for checks on what it says.
+export function withoutSignOff(reply: string, signOff: string): string {
+  const sign = signOff.trim();
+  let body = reply.trimEnd();
+  if (!sign) return body;
+  const re = trailingSignOff(sign);
+  while (re.test(body)) body = body.replace(re, "").trimEnd();
+  return body;
+}
