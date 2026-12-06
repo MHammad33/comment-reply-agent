@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // A self-contained server in .next/standalone for the Docker image (Cloud Run).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // The click dashboard became the Report on Day 6.

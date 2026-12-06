@@ -26,6 +26,19 @@ export function appBaseUrl(): string {
 
 export const shortUrl = (slug: string) => `${appBaseUrl()}/r/${slug}`;
 
+const LOCAL_HOST = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?(\/|$)/i;
+
+// On the deployed app a tracked link must point at the public address. With
+// APP_BASE_URL unset, the fallback would post localhost links into real replies.
+// Returns what is wrong, or null. Local dev and tests are never blocked.
+export function publicBaseUrlProblem(): string | null {
+  if (process.env.NODE_ENV !== "production") return null;
+  const raw = process.env.APP_BASE_URL?.trim();
+  if (!raw) return "APP_BASE_URL is not set on the server, so tracked links would point at localhost.";
+  if (LOCAL_HOST.test(raw)) return `APP_BASE_URL is ${raw}, which nobody outside this machine can open.`;
+  return null;
+}
+
 export const hasLinkPlaceholder = (text: string) => text.includes(LINK_PLACEHOLDER);
 
 // Length of the text once every {{link}} is swapped for a short link.
@@ -90,6 +103,8 @@ export async function fillLinkPlaceholder(
   commentId: Types.ObjectId,
 ): Promise<string> {
   if (!hasLinkPlaceholder(text)) return text;
+  const problem = publicBaseUrlProblem();
+  if (problem) throw conflict(`${problem} Set it to the app's public URL, or edit ${LINK_PLACEHOLDER} out of the reply.`);
   const slug = await linkForReply(replyId, commentId);
   return text.split(LINK_PLACEHOLDER).join(shortUrl(slug));
 }
