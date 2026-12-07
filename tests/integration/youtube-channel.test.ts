@@ -109,6 +109,16 @@ describe("connected channel", () => {
     expect((await youTubeStatus()).connected).toMatchObject({ lastImportError: expect.stringMatching(/quota/) });
   });
 
+  it("imports once when several inboxes and the job ask at the same time", async () => {
+    await seedBrandAndPost();
+    await saveYouTubeConnection({ channelId: CHANNEL, channelTitle: "Owner", refreshToken: "t" });
+    const client = channelClient([[onVideo(thread("c1", "hello"), "aaaaaaaaaaa")]]);
+    const now = new Date();
+    const runs = await Promise.all([1, 2, 3, 4].map(() => syncConnectedChannel({ now, everyMs: 60_000, client })));
+    expect(runs.filter((r) => r.ran)).toHaveLength(1);
+    expect(client.listChannelCommentThreads).toHaveBeenCalledTimes(1);
+  });
+
   it("runs in the background job", async () => {
     await seedBrandAndPost();
     await saveYouTubeConnection({ channelId: CHANNEL, channelTitle: "Owner", refreshToken: "t" });

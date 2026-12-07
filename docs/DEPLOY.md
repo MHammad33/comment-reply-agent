@@ -59,7 +59,9 @@ URL they were created with, so set it before approving buy replies.
 ## YouTube on the live demo
 
 The owner connects their channel from **Settings → YouTube** on the live site.
-Comments from every video on the channel come into the inbox every 5 minutes,
+New comments from every video on the channel come into the inbox within a
+minute: the open inbox checks YouTube every minute, and the every-minute job
+covers the time nobody has it open,
 and approved replies post back to YouTube. Visitors can read those comments
 and drafts, but only the signed-in owner can approve them, since approving
 posts as the real channel (`src/lib/owner.ts`). The sandbox post stays open
@@ -102,8 +104,8 @@ redirect URI exactly.
 - Method: `POST`
 - Header: `x-job-secret` with the value of `JOB_SECRET`
 
-The job imports the channel every 5 minutes and retries failed drafts and
-posts. Approving a reply posts it about 10 seconds later, after the undo
+The job checks the channel every minute (shared with any open inbox, so it
+is one import per minute in total) and retries failed drafts and posts. Approving a reply posts it about 10 seconds later, after the undo
 window, without waiting for the job.
 
 **Token expiry:** while the consent screen is in Testing mode, Google expires

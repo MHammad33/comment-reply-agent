@@ -70,13 +70,14 @@ export type CommentListItem = {
 
 // Newest first. Loads everything: fine for tens of comments.
 // At 10x, switch to cursor pagination on (postId, publishedAt).
-export async function listComments(now = new Date()): Promise<CommentListItem[]> {
+// platform: only comments from there (the Inbox tabs). Default: all.
+export async function listComments(now = new Date(), opts: { platform?: Platform } = {}): Promise<CommentListItem[]> {
   await connectDb();
   const providerName = serverProviderName();
   const paused = await serverPause(now);
 
   const [comments, posts, replies, brand] = await Promise.all([
-    Comment.find().sort({ publishedAt: -1 }).lean(),
+    Comment.find(opts.platform ? { platform: opts.platform } : {}).sort({ publishedAt: -1 }).lean(),
     Post.find({}, { title: 1 }).lean(),
     Reply.find().lean(),
     Brand.findOne({}, { signOff: 1 }).sort({ createdAt: 1 }).lean(),

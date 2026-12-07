@@ -26,7 +26,7 @@ export default function SandboxPostPage({ params }: PageProps<"/sandbox/[postId]
         <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-xs">
           <span className="font-semibold tracking-wide">SANDBOX</span>
           <span>A demo post, not a real network. Comment as a customer; the team answers from their inbox.</span>
-          <Link href="/" target="_blank" className="ml-auto underline underline-offset-2">
+          <Link href="/?source=sandbox" target="_blank" className="ml-auto underline underline-offset-2">
             Open the inbox ↗
           </Link>
         </div>

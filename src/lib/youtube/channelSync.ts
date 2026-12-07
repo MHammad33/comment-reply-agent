@@ -7,6 +7,10 @@ import { recordChannelImport } from "./connection";
 
 // Newest comments per channel import. Re-imports stop at the first known page.
 const CHANNEL_IMPORT_MAX = 200;
+// How often the connected channel is checked: by the background job, and by
+// the inbox's live-update stream while someone has it open. A check with
+// nothing new is 1 quota unit, so at most 1,440 of the 10,000 daily units.
+export const CHANNEL_IMPORT_EVERY_MS = 60_000;
 
 export type ChannelSync =
   | { ran: false; reason: "not_connected" | "not_due" | "no_api_key" }
@@ -30,10 +34,19 @@ export async function syncConnectedChannel(opts: {
   await connectDb();
   const saved = await ChannelConnection.findById("youtube", { channelId: 1, lastImportAt: 1 }).lean();
   if (!saved) return { ran: false, reason: "not_connected" };
-  const last = saved.lastImportAt?.getTime() ?? 0;
-  if (!opts.force && opts.now.getTime() - last < opts.everyMs) return { ran: false, reason: "not_due" };
   const client = opts.client !== undefined ? opts.client : channelClientFromEnv();
   if (!client) return { ran: false, reason: "no_api_key" };
+
+  // Claim this run atomically: stamp lastImportAt only if it is still due.
+  // Several open inboxes and the job can all ask; exactly one imports.
+  if (!opts.force) {
+    const dueBefore = new Date(opts.now.getTime() - opts.everyMs);
+    const claimed = await ChannelConnection.updateOne(
+      { _id: "youtube", $or: [{ lastImportAt: null }, { lastImportAt: { $lte: dueBefore } }] },
+      { $set: { lastImportAt: opts.now } },
+    );
+    if (claimed.modifiedCount === 0) return { ran: false, reason: "not_due" };
+  }
 
   try {
     const r = await importChannelComments(client, saved.channelId, { max: CHANNEL_IMPORT_MAX });

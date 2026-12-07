@@ -48,49 +48,18 @@ const posts = [
   },
 ];
 
-// [postIndex, authorName, text]. Written by hand so labeling has realistic
-// material: roughly 8 each of question, complaint, wants_to_buy, spam, plus 4 other.
+// [postIndex, authorName, text]. A small hand-written set, one or two per
+// label, so the sandbox shows every kind of comment and a visitor's own
+// comment still stands out. Real comments come from YouTube.
 const comments: [number, string, string][] = [
-  // Launch
-  [0, "ayesha.social", "Does it post replies on its own, or do I have to approve each one?"],
-  [0, "mike_t", "Which AI model writes the replies? Can I use my own OpenAI key?"],
   [0, "growth.sara", "Where can I try this? I run comments for three beauty brands."],
-  [0, "dan.builds", "Approved a reply and it never showed up on YouTube. Waited 20 minutes."],
-  [0, "omar.f", "Take my money. Is there a version for agencies with several brands?"],
-  [0, "free_followers_now", "Get 10k followers in 24 hours!!! DM me now"],
-  [0, "hamza.codes", "Does it reply in the same language as the comment? Half my audience writes in Urdu."],
+  [0, "ayesha.social", "Does it post replies on its own, or do I have to approve each one?"],
   [0, "lina_m", "It labeled a real customer question as spam. Not great when that's a sale."],
-  [0, "crypto_king_77", "I made $5,000 this week with this trading bot, link in bio"],
-  [0, "jen.cm", "We get 2,000 comments a week. Do you have pricing for that volume?"],
-  [0, "kofi.dev", "Is the code open source? Curious how the approval queue works."],
-  // Buyers first
-  [1, "priya", "How does it decide a comment is a buyer and not just a question?"],
-  [1, "tom_h", "The drafts sound too formal for our brand, everything reads like a support ticket."],
+  [0, "free_followers_now", "Get 10k followers in 24 hours!!! DM me now"],
   [1, "bilal.a", "I want the same setup for our shop. How do I get access?"],
-  [1, "giveaway_bot", "Congrats you won an iPhone 17!! Claim here: bit.ly/xx-claim"],
-  [1, "nora.c", "Can two people on my team review the same inbox?"],
   [1, "kev", "The inbox didn't update until I refreshed the page. Live updates seem broken."],
-  [1, "zainab", "Love this. Is the demo still available to try this week?"],
-  [1, "followme_pls", "Check out my channel for daily marketing memes, sub 4 sub!!"],
-  [1, "arjun.d", "What happens to the comments it marks as spam? Are they deleted?"],
-  [1, "megan_l", "The tracked link in the reply went to the wrong page. Customers got confused."],
-  // YouTube
   [2, "fatima.r", "Does it work with Instagram yet, or only YouTube?"],
-  [2, "chris_b", "Sign me up. Where can I buy this for my channel?"],
-  [2, "usman", "It replied to the same comment twice on my video. Had to delete one by hand."],
-  [2, "promo_deals_99", "Cheap Ray-Bans 90% off visit cheapshades dot biz"],
-  [2, "hannah.w", "Can it pull comments from videos on someone else's channel?"],
-  [2, "ali_k", "Want to get this for our agency. Do you do a team plan?"],
-  [2, "rachel", "Connecting YouTube didn't work for me. The login asked again every week."],
-  [2, "seo_master", "Boost your website ranking fast, guaranteed page 1 on Google"],
-  [2, "yusuf.m", "I'll take it for our store too. When is Shopify sales tracking coming?"],
-  [2, "emma_s", "It flagged every draft with a price warning. That's frustrating when the price is right."],
-  [2, "work_from_home", "Earn $500/day from home, no experience needed, message me"],
-  // Praise and chat (other): need a thank-you at most, and sit last in the inbox.
-  [0, "noor.makes", "Clean design. Nicely done."],
-  [1, "dave_p", "Thanks for the video, this explained the idea really well."],
-  [2, "first_reply", "Been following the build since day one. Great channel."],
-  [2, "lucy.h", "Loved the undo button, saved me from a typo already."],
+  [2, "noor.makes", "Clean design. Nicely done."],
 ];
 
 async function main() {

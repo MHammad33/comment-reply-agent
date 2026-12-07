@@ -9,7 +9,7 @@ import { importVideoComments } from "@/lib/youtube/import";
 import { parseVideoId } from "@/lib/youtube/map";
 import { Post } from "@/models";
 import type { YouTubeChannelClient } from "@/lib/youtube/client";
-import { syncConnectedChannel } from "@/lib/youtube/channelSync";
+import { CHANNEL_IMPORT_EVERY_MS, syncConnectedChannel } from "@/lib/youtube/channelSync";
 
 // One run of the background loop: import the watched YouTube videos when due,
 // post approved replies, then draft new comments with the time left.
@@ -93,7 +93,7 @@ export async function runTick(opts: TickOptions = {}): Promise<TickResult> {
 
   // 1b. Import the whole connected channel (Connect YouTube) when due.
   try {
-    const sync = await syncConnectedChannel({ now: now(), everyMs: IMPORT_EVERY_MS, client: opts.channelYoutube });
+    const sync = await syncConnectedChannel({ now: now(), everyMs: CHANNEL_IMPORT_EVERY_MS, client: opts.channelYoutube });
     if (sync.ran) {
       result.imported.push({ videoId: `channel:${sync.channelId}`, inserted: sync.inserted });
       if (sync.error) result.errors.push(`import channel: ${sync.error}`);

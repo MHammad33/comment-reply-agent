@@ -29,8 +29,8 @@ export function YouTubeCard({ status, owner, notice }: { status: YouTubeStatus; 
       {c ? (
         <p className="rounded-xl bg-fill px-4 py-3" data-testid="youtube-connected">
           Connected to <strong>{c.channelTitle ?? c.channelId}</strong>
-          {c.source === "env" ? " (set up with env vars)" : ""}. Comments from all its videos come into the inbox every
-          5 minutes.
+          {c.source === "env" ? " (set up with env vars)" : ""}. New comments from all its videos come into the inbox
+          within a minute, with a reply drafted.
           {c.lastImportAt && (
             <span className="mt-1 block text-[13px] text-muted">
               Last import <TimeAgo iso={c.lastImportAt} />
