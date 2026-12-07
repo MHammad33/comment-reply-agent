@@ -1,1 +1,120 @@
-# comment-reply-agent
+# Comment Reply Agent
+
+An AI inbox that answers a brand's social comments, with a person approving every reply.
+
+**Live demo:** https://comment-reply-agent.vercel.app
+
+Comment sections are full of buyers asking "where can I get this?" and "do you ship to Canada?". Nobody answers them fast, so the sale is lost. This app pulls the comments in, sorts them, drafts a reply in the brand's voice, and posts it once a person approves. Then it shows what those replies earned.
+
+The demo brand is **Brewline**, a made-up coffee gear shop.
+
+## Try it in a minute
+
+1. Open the [sandbox post](https://comment-reply-agent.vercel.app/sandbox) and leave a comment as a customer. Ask where to buy the grinder.
+2. Open the **Inbox**. Your comment is there, labeled as a buyer, with a draft reply.
+3. Approve the draft. The reply shows up under your comment, with a tracked link.
+4. Click the link, then open **Report**. The click is counted.
+
+No sign-up. The sandbox is inside the app and labeled as one. Real YouTube comments go through the same loop on the owner's own channel.
+
+## How it works
+
+```mermaid
+flowchart LR
+    YT[YouTube video] -->|import every 5 min| DB[(MongoDB Atlas)]
+    SB[Sandbox post] -->|new comment| DB
+    DB --> Q[Drafting queue]
+    Q -->|one structured call| LLM[LLM: Groq / Gemini / OpenAI]
+    LLM -->|label + reply| DB
+    DB -->|SSE live feed| IN[Inbox]
+    IN -->|approve / edit / reject| P[Posting queue]
+    P -->|comments.insert| YT
+    P --> SB
+    SB -.->|/r/slug, 302| SHOP[Product page]
+    SHOP -.->|human clicks| RP[Report]
+```
+
+1. **Comment arrives.** The sandbox writes it directly. YouTube comments are imported by a background job.
+2. **Sorted and drafted.** One LLM call returns a label (buyer, complaint, question, spam, other) and a reply in the brand's voice. The prompt allows only facts from the brand's Settings. Replies with risky claims get flagged.
+3. **Human approves.** Buyers first, then complaints, then questions. Spam is hidden. Keyboard review and undo are built in.
+4. **Reply posted.** A buyer reply gets a tracked short link at approval time.
+5. **Value measured.** The Report shows replies sent, median time to reply, clicks from replies, and the share approved without edits.
+
+## Stack
+
+- **Next.js 16** (App Router, React 19, TypeScript, Tailwind 4) for the UI and the API routes.
+- **MongoDB** with Mongoose. Docker locally, Atlas M0 in production.
+- **OpenAI SDK** on the Chat Completions format, so Gemini, Groq and OpenAI are one client with a different base URL. A `fake` provider runs everything offline.
+- **YouTube Data API v3** to import comments and post replies (owner OAuth).
+- **pino** for structured JSON logs. **zod** to validate every LLM response.
+- **Vitest** for unit tests and integration tests against a real Mongo database.
+- **Vercel** hosts the live demo. A `Dockerfile` (Next.js standalone output) is ready for Cloud Run.
+
+## Decisions and tradeoffs
+
+Each one has its full reasoning in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+- **MongoDB, not Postgres.** Every platform returns a differently shaped comment. Documents take them with no migration. If reporting with many joins becomes the main workload, I'd move to Postgres or add a warehouse.
+- **One LLM call for label and draft.** Half the calls and one latency number per comment. The cost is that labeling and drafting can't use different models.
+- **Bring your own key.** The live app has no accounts. A visitor's key is encrypted (AES-256-GCM) into an httpOnly cookie, never stored or logged. Without one, the server key runs with a daily cap of 200 calls.
+- **Live feed is SSE that polls Mongo every 2 s.** It works across instances and on a single-node local Mongo. Change streams scale better; I'd switch past about 100 open tabs.
+- **Queues are Mongo documents with leases.** Claiming a job is one atomic `findOneAndUpdate`, so two workers never draft or post the same reply. A reply is posted at most once, even with retries or a double click.
+- **Tracked links are made at approval, with a 302.** No orphan links from rejected drafts, and browsers don't cache the redirect. Link-preview bots (Slackbot, LinkedInBot, curl) are stored but not counted.
+- **YouTube login is an owner script, not a button.** A public "Connect YouTube" button with no accounts would let any visitor connect a channel.
+- **Vercel instead of Cloud Run.** Google Cloud asked for a US$30 prepayment before billing would start. The Docker image and the Cloud Run steps are in [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Run it locally
+
+You need Node 24 and Docker.
+
+1. Start MongoDB.
+
+   ```powershell
+   docker compose up -d
+   ```
+
+2. Install the dependencies.
+
+   ```powershell
+   npm install
+   ```
+
+3. Copy `.env.example` to `.env.local`. Set `LLM_PROVIDER=fake` to run with no API key.
+4. Load the Brewline demo data.
+
+   ```powershell
+   npm run seed
+   ```
+
+5. Start the app.
+
+   ```powershell
+   npm run dev
+   ```
+
+6. Open http://localhost:3000.
+
+Other scripts:
+
+| Script | What it does |
+| --- | --- |
+| `npm run draft` | Drafts every comment that is waiting. |
+| `npm run simulate` | Adds new fake comments, to watch the live feed. |
+| `npm run worker` | Runs the background job (import, post, draft) every 60 s. |
+| `npm run import:youtube` | Imports comments from a YouTube video. |
+| `npm run youtube:connect` | One-time owner login so the app can post replies on YouTube. |
+| `npm test` | Unit and integration tests. Integration tests use a database whose name ends in `-test`. |
+
+## Not in v1
+
+- **Accounts and several brands.** A login, and a brand id on every record and query.
+- **Instagram and TikTok.** New platform adapters, once their app reviews pass.
+- **Sales, not only clicks.** A Shopify connection that matches orders to tracked links.
+- **Fully automatic replies.** Only for safe labels, and only once the approved-without-edits rate is above about 70%.
+
+## More docs
+
+- [PRODUCT.md](PRODUCT.md): who it's for, the loop, the business model.
+- [docs/DECISIONS.md](docs/DECISIONS.md): the decision log.
+- [docs/DEPLOY.md](docs/DEPLOY.md): Vercel and Cloud Run.
+- [BUILD_LOG.md](BUILD_LOG.md) and the `docs/day-*` folders: how it was built, day by day.
