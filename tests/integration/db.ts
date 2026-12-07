@@ -3,9 +3,9 @@ import mongoose, { type Types } from "mongoose";
 import { parse } from "dotenv";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { connectDb } from "@/lib/db";
-import { Brand, Click, Comment, Link, Post, ProviderPause, RateCounter, Reply, UsageCounter, type Label } from "@/models";
+import { Brand, ChannelConnection, Click, Comment, Link, Post, ProviderPause, RateCounter, Reply, UsageCounter, type Label } from "@/models";
 
-const MODELS = [Brand, Post, Comment, Reply, Link, Click, UsageCounter, ProviderPause, RateCounter];
+const MODELS = [Brand, Post, Comment, Reply, Link, Click, UsageCounter, ProviderPause, RateCounter, ChannelConnection];
 
 // The test database: MONGODB_URI_TEST from the environment, then .env.local,
 // then the local Docker default. Its name must end in "-test", so a wrong

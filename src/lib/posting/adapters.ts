@@ -1,5 +1,5 @@
 import type { Platform } from "@/models";
-import { youtubeConnectionFromEnv } from "@/lib/youtube/oauth";
+import { getYouTubeConnection } from "@/lib/youtube/connection";
 import { createYouTubeAdapter } from "./youtube";
 
 // What an adapter needs to post one reply.
@@ -39,12 +39,13 @@ export const sandboxAdapter: PostingAdapter = {
 
 export type Adapters = Partial<Record<Platform, PostingAdapter>>;
 
-// YouTube only when the owner has connected it (npm run youtube:connect).
-// Without it, YouTube replies are "not connected" (see queue.ts).
+// YouTube only when the owner has connected it (Connect YouTube in Settings,
+// or the env vars from npm run youtube:connect). Without it, YouTube replies
+// are "not connected" (see queue.ts).
 let youtube: { key: string; adapter: PostingAdapter } | null = null;
 
-export function defaultAdapters(): Adapters {
-  const conn = youtubeConnectionFromEnv();
+export async function defaultAdapters(): Promise<Adapters> {
+  const conn = await getYouTubeConnection();
   if (!conn) return { fake: sandboxAdapter };
   // One adapter per connection, so its access token is cached across runs.
   // In memory only; never logged.

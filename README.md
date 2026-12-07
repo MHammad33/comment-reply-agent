@@ -15,7 +15,7 @@ The demo brand is the product itself: Comment Reply Agent answers comments about
 3. Approve the draft. The reply shows up under your comment, with a tracked link.
 4. Click the link, then open **Report**. The click is counted.
 
-No sign-up. The sandbox is inside the app and labeled as one. Real YouTube comments go through the same loop on the owner's own channel.
+No sign-up. The sandbox is inside the app and labeled as one. Real YouTube comments go through the same loop: the owner clicks **Connect YouTube** in Settings, and comments from every video on the channel come into the inbox. Visitors can read them; only the owner can approve, since approving posts as the real channel.
 
 ## How it works
 
@@ -101,8 +101,8 @@ Other scripts:
 | `npm run draft` | Drafts every comment that is waiting. |
 | `npm run simulate` | Adds new fake comments, to watch the live feed. |
 | `npm run worker` | Runs the background job (import, post, draft) every 60 s. |
-| `npm run import:youtube` | Imports comments from a YouTube video. |
-| `npm run youtube:connect` | One-time owner login so the app can post replies on YouTube. |
+| `npm run import:youtube` | Imports comments from one YouTube video. |
+| `npm run youtube:connect` | Older owner login through env vars. Connect YouTube in Settings replaces it. |
 | `npm test` | Unit and integration tests. Integration tests use a database whose name ends in `-test`. |
 
 ## Not in v1

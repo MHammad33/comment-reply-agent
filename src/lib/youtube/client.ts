@@ -47,6 +47,15 @@ export interface YouTubeClient {
   listCommentThreads(videoId: string, opts: { pageToken?: string; maxResults: number }): Promise<YouTubeThreadPage>;
 }
 
+// Whole-channel import (Connect YouTube). Separate from YouTubeClient so the
+// single-video stubs in tests stay as they are.
+export interface YouTubeChannelClient {
+  // Up to 50 ids per call, 1 quota unit. Unknown ids are left out.
+  getVideos(videoIds: string[]): Promise<YouTubeVideo[]>;
+  // Comment threads on every video of the channel, newest first.
+  listChannelCommentThreads(channelId: string, opts: { pageToken?: string; maxResults: number }): Promise<YouTubeThreadPage>;
+}
+
 // A YouTube API failure with Google's reason code (commentsDisabled, quotaExceeded...).
 export class YouTubeError extends Error {
   constructor(
@@ -77,7 +86,7 @@ const errorBodySchema = z.object({
   }),
 });
 
-export function createYouTubeClient(apiKey: string, fetchImpl: typeof fetch = fetch): YouTubeClient {
+export function createYouTubeClient(apiKey: string, fetchImpl: typeof fetch = fetch): YouTubeClient & YouTubeChannelClient {
   // The key goes in a header, never the URL, so it cannot leak through logs or errors.
   async function get(path: string, params: Record<string, string>, attempt = 0): Promise<unknown> {
     const url = `${API}/${path}?${new URLSearchParams(params)}`;
@@ -122,6 +131,23 @@ export function createYouTubeClient(apiKey: string, fetchImpl: typeof fetch = fe
         videoId,
         maxResults: String(Math.min(Math.max(maxResults, 1), 100)),
         order: "time", // newest first: lets a re-import stop at the first known page
+        textFormat: "plainText",
+      };
+      if (pageToken) params.pageToken = pageToken;
+      return threadPageSchema.parse(await get("commentThreads", params));
+    },
+    async getVideos(videoIds) {
+      const ids = [...new Set(videoIds)].slice(0, 50);
+      if (!ids.length) return [];
+      const data = videoListSchema.parse(await get("videos", { part: "snippet", id: ids.join(","), maxResults: "50" }));
+      return data.items.map((v) => ({ id: v.id, title: v.snippet.title, channelId: v.snippet.channelId, channelTitle: v.snippet.channelTitle ?? "" }));
+    },
+    async listChannelCommentThreads(channelId, { pageToken, maxResults }) {
+      const params: Record<string, string> = {
+        part: "snippet",
+        allThreadsRelatedToChannelId: channelId,
+        maxResults: String(Math.min(Math.max(maxResults, 1), 100)),
+        order: "time",
         textFormat: "plainText",
       };
       if (pageToken) params.pageToken = pageToken;

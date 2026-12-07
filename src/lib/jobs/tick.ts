@@ -8,6 +8,8 @@ import { createYouTubeClient, type YouTubeClient } from "@/lib/youtube/client";
 import { importVideoComments } from "@/lib/youtube/import";
 import { parseVideoId } from "@/lib/youtube/map";
 import { Post } from "@/models";
+import type { YouTubeChannelClient } from "@/lib/youtube/client";
+import { syncConnectedChannel } from "@/lib/youtube/channelSync";
 
 // One run of the background loop: import the watched YouTube videos when due,
 // post approved replies, then draft new comments with the time left.
@@ -25,6 +27,8 @@ export type TickOptions = {
   // Defaults from env: YOUTUBE_WATCH_VIDEO_IDS and YOUTUBE_API_KEY.
   watchVideoIds?: string[];
   youtube?: YouTubeClient | null;
+  // For the channel saved by Connect YouTube. Default: from YOUTUBE_API_KEY.
+  channelYoutube?: YouTubeChannelClient | null;
   adapters?: Adapters;
   draftConfig?: LlmConfig;
   budgetMs?: number;
@@ -85,6 +89,21 @@ export async function runTick(opts: TickOptions = {}): Promise<TickResult> {
         }
       }
     }
+  }
+
+  // 1b. Import the whole connected channel (Connect YouTube) when due.
+  try {
+    const sync = await syncConnectedChannel({ now: now(), everyMs: IMPORT_EVERY_MS, client: opts.channelYoutube });
+    if (sync.ran) {
+      result.imported.push({ videoId: `channel:${sync.channelId}`, inserted: sync.inserted });
+      if (sync.error) result.errors.push(`import channel: ${sync.error}`);
+    } else if (sync.reason === "not_due") {
+      result.importSkipped += 1;
+    } else if (sync.reason === "no_api_key") {
+      result.errors.push("import channel: YOUTUBE_API_KEY is not set");
+    }
+  } catch (err) {
+    result.errors.push(`import channel: ${errInfo(err).message}`);
   }
 
   // 2. Post approved replies.

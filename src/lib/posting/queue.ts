@@ -36,7 +36,7 @@ export type PostRun = { posted: number; failed: number; notPostable: number; wai
 
 export async function postPending(opts: PostPendingOptions = {}): Promise<PostRun> {
   const now = opts.now ?? (() => new Date());
-  const adapters = opts.adapters ?? defaultAdapters();
+  const adapters = opts.adapters ?? (await defaultAdapters());
   const max = opts.maxReplies ?? 20;
   const run: PostRun = { posted: 0, failed: 0, notPostable: 0, waiting: 0 };
   await connectDb();

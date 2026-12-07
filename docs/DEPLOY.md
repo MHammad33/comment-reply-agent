@@ -58,44 +58,62 @@ URL they were created with, so set it before approving buy replies.
 
 ## YouTube on the live demo
 
-The live demo can watch a real YouTube video on the owner's channel: its
-comments come into the inbox, get drafted, and the owner's approved replies
-post back to YouTube. Visitors can read those comments and drafts, but only the
-signed-in owner can approve them, since approving posts as the real channel
-(`src/lib/owner.ts`). The sandbox post stays open to everyone.
+The owner connects their channel from **Settings → YouTube** on the live site.
+Comments from every video on the channel come into the inbox every 5 minutes,
+and approved replies post back to YouTube. Visitors can read those comments
+and drafts, but only the signed-in owner can approve them, since approving
+posts as the real channel (`src/lib/owner.ts`). The sandbox post stays open
+to everyone.
 
-Before you start, the video must be **public** and **not made for kids**.
-YouTube turns comments off on videos made for kids.
+**Google Cloud, once** (project `comment-agent-516711`, no billing needed):
 
-1. On your machine, run `npm run youtube:connect`. It writes
-   `YOUTUBE_REFRESH_TOKEN` and `YOUTUBE_CHANNEL_ID` to `.env.local`.
-2. In Vercel, add these Production variables:
+1. Enable the **YouTube Data API v3**.
+2. Open **OAuth consent screen**. Choose External, keep it in Testing, and add
+   your Google account as a test user.
+3. Open **Credentials** and create an **OAuth client ID** of type
+   **Web application**.
+4. Add these two authorized redirect URIs:
+   - `https://comment-reply-agent.vercel.app/api/youtube/callback`
+   - `http://localhost:3000/api/youtube/callback`
+5. Copy the client id and client secret.
 
-   | Name | Value |
-   | --- | --- |
-   | `YOUTUBE_API_KEY` | from `.env.local` |
-   | `GOOGLE_OAUTH_CLIENT_ID` | from `.env.local` |
-   | `GOOGLE_OAUTH_CLIENT_SECRET` | from `.env.local` |
-   | `YOUTUBE_REFRESH_TOKEN` | from `.env.local` |
-   | `YOUTUBE_CHANNEL_ID` | from `.env.local` |
-   | `YOUTUBE_WATCH_VIDEO_IDS` | the video id or URL |
-   | `OWNER_SECRET` | random, at least 16 characters |
+**Vercel** (Production variables), then redeploy:
 
-3. Redeploy, so the new variables apply.
-4. On cron-job.org, create a job that runs every minute:
-   - URL: `https://comment-reply-agent.vercel.app/api/jobs/tick`
-   - Method: `POST`
-   - Header: `x-job-secret` with the value of `JOB_SECRET`
-5. Open **Settings** on the live site and sign in with `OWNER_SECRET`.
-6. Comment on the video. It shows up in the inbox within about 6 minutes
-   (import runs every 5 minutes on the every-minute job).
+| Name | Value |
+| --- | --- |
+| `GOOGLE_OAUTH_CLIENT_ID` | from step 5 |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | from step 5 |
+| `YOUTUBE_API_KEY` | an API key restricted to the YouTube Data API v3 |
+| `OWNER_SECRET` | random, at least 16 characters |
 
-The job also retries failed drafts and posts. Approving a reply posts it about
-10 seconds later, after the undo window, without waiting for the job.
+The callback URL is built from `APP_BASE_URL`, so it must match the first
+redirect URI exactly.
 
-**Token expiry:** while the Google OAuth app is in Testing mode, Google expires
-the refresh token after 7 days. Run step 1 again, then update
-`YOUTUBE_REFRESH_TOKEN` in Vercel and redeploy.
+**Connect:**
+
+1. Open **Settings** on the live site and sign in as the channel owner.
+2. Click **Connect YouTube** and approve on Google's page. You land back on
+   Settings with the channel name shown.
+3. Click **Import now** to pull comments at once instead of waiting.
+
+**Every-minute job:** on cron-job.org, create a job that runs every minute.
+
+- URL: `https://comment-reply-agent.vercel.app/api/jobs/tick`
+- Method: `POST`
+- Header: `x-job-secret` with the value of `JOB_SECRET`
+
+The job imports the channel every 5 minutes and retries failed drafts and
+posts. Approving a reply posts it about 10 seconds later, after the undo
+window, without waiting for the job.
+
+**Token expiry:** while the consent screen is in Testing mode, Google expires
+the login after 7 days. Imports and posting then fail with `invalid_grant`.
+Click **Disconnect**, then **Connect YouTube** again.
+
+The older setup still works as a fallback: `npm run youtube:connect` with a
+Desktop OAuth client writes `YOUTUBE_REFRESH_TOKEN` and `YOUTUBE_CHANNEL_ID`,
+and `YOUTUBE_WATCH_VIDEO_IDS` imports single videos. A channel connected in
+Settings wins over the env vars.
 
 ## Cloud Run (alternative)
 
