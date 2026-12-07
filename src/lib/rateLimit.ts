@@ -14,7 +14,8 @@ export function visitorKey(headers: Headers, scope: string): string {
   return `${scope}:${createHmac("sha256", secret).update(ip).digest("base64url").slice(0, 22)}`;
 }
 
-export type Limit = { max: number; windowMs: number };
+// what: the plural noun in the 429 message ("comments", "sign-in attempts").
+export type Limit = { max: number; windowMs: number; what?: string };
 
 // Counts one request in the current window. Throws a 429 past the limit.
 // $inc with upsert is atomic, so parallel requests cannot all slip through.
@@ -29,8 +30,9 @@ export async function rateLimit(key: string, limit: Limit, now = new Date()): Pr
   ).lean();
   if (doc!.count > limit.max) {
     const minutes = Math.max(1, Math.ceil((expiresAt.getTime() - now.getTime()) / 60_000));
-    throw new AppError(429, `Too many comments from you. Try again in ${minutes} min.`);
+    throw new AppError(429, `Too many ${limit.what ?? "comments"} from you. Try again in ${minutes} min.`);
   }
 }
 
 export const SANDBOX_COMMENT_LIMIT: Limit = { max: 5, windowMs: 10 * 60_000 };
+export const OWNER_SIGN_IN_LIMIT: Limit = { max: 5, windowMs: 10 * 60_000, what: "sign-in attempts" };

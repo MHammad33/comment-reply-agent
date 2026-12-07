@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getBrand } from "@/lib/brand";
-import { readVisitorSettings } from "@/lib/http";
+import { isOwnerRequest, readVisitorSettings } from "@/lib/http";
+import { ownerSignInEnabled } from "@/lib/owner";
 import { describeVisitorSettings, resolveLlmConfig } from "@/lib/ai/config";
 import { PROVIDERS } from "@/lib/ai/providers";
 import { dailyCap, serverKeyCallsToday } from "@/lib/ai/usageCap";
-import { BrandForm, LlmForm } from "./forms";
+import { BrandForm, LlmForm, OwnerForm } from "./forms";
 import { AppHeader } from "../ui/AppHeader";
 import { CARD } from "../ui/Card";
 
@@ -26,10 +27,11 @@ export default function SettingsPage() {
 async function SettingsContent() {
   await connection();
 
-  const [brand, visitor, callsToday] = await Promise.all([
+  const [brand, visitor, callsToday, owner] = await Promise.all([
     getBrand(),
     readVisitorSettings(),
     serverKeyCallsToday(),
+    isOwnerRequest(),
   ]);
 
   // What would be used right now. Only safe fields go to the browser.
@@ -81,6 +83,17 @@ async function SettingsContent() {
         </p>
         <BrandForm voice={brand.voice} facts={brand.facts} signOff={brand.signOff} productUrl={brand.productUrl} />
       </section>
+
+      {ownerSignInEnabled() && (
+        <section className={`${CARD} p-5 sm:p-6`}>
+          <h2 className="text-xl font-semibold tracking-tight">Channel owner</h2>
+          <p className="mt-1 text-[15px] text-muted">
+            Approving a YouTube reply posts it on the real channel, so only the owner can do it. Everyone else can read
+            the YouTube comments and drafts, and try the full loop on the sandbox post.
+          </p>
+          <OwnerForm owner={owner} />
+        </section>
+      )}
     </div>
   );
 }

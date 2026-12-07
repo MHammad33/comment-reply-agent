@@ -19,6 +19,8 @@ import { ReviewItem } from "./ReviewItem";
 import { AppHeader } from "./ui/AppHeader";
 import { CARD } from "./ui/Card";
 import { errInfo, logger } from "@/lib/log";
+import { isOwnerRequest } from "@/lib/http";
+import { needsOwner } from "@/lib/owner";
 
 export default function Home() {
   return (
@@ -45,9 +47,10 @@ async function CommentList() {
   await connection();
 
   let comments: CommentListItem[];
+  let owner: boolean;
   const now = new Date();
   try {
-    comments = await listComments(now);
+    [comments, owner] = await Promise.all([listComments(now), isOwnerRequest()]);
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
@@ -92,7 +95,7 @@ async function CommentList() {
         </div>
       )}
       {sections.map((s) => (
-        <Section key={s.id} section={s} linkBase={linkBase} />
+        <Section key={s.id} section={s} linkBase={linkBase} owner={owner} />
       ))}
     </>
   );
@@ -101,18 +104,27 @@ async function CommentList() {
 // Sections that still need a person. With none, the inbox says so.
 const OPEN_WORK = new Set(["buyers", "complaints", "questions", "other", "drafting"]);
 
-function Section({ section, linkBase }: { section: InboxSection<CommentListItem>; linkBase: string }) {
+// owner: signed in as the channel owner. Visitors can read YouTube comments
+// and drafts but not decide them (src/lib/owner.ts).
+function Section({ section, linkBase, owner }: { section: InboxSection<CommentListItem>; linkBase: string; owner: boolean }) {
   const showPost = postTitleChanges(section.items.map((c) => c.postTitle));
   const showLabel = showsLabelBadge(section.id);
 
   const card = (c: CommentListItem, i: number) => (
-    <ReviewItem key={c.id} comment={c} linkBase={linkBase} showLabel={showLabel} showPost={showPost[i]} />
+    <ReviewItem
+      key={c.id}
+      comment={c}
+      linkBase={linkBase}
+      showLabel={showLabel}
+      showPost={showPost[i]}
+      ownerOnly={!owner && needsOwner(c.platform)}
+    />
   );
   // Collapsed sections open in full; open ones show the first few, the rest behind "Show N more".
   const first = section.collapsed ? section.items.length : shownAtFirst(section.id, section.items.length);
   const hidden = section.items.length - first;
   // Only rows on screen: a reply nobody has read is never approved in bulk.
-  const clean = section.collapsed ? [] : cleanDraftIds(section.items.slice(0, first));
+  const clean = section.collapsed ? [] : cleanDraftIds(section.items.slice(0, first).filter((c) => owner || !needsOwner(c.platform)));
   // One panel per section, rows split by thin lines: no card inside a card.
   const list = (
     <div className={`mt-3 overflow-hidden ${CARD}`}>
