@@ -38,6 +38,9 @@ const commentSchema = new Schema(
     removedAt: { type: Date, default: null },
     // editedAt: the author changed the text; it was drafted again.
     editedAt: { type: Date, default: null },
+    // A visitor taking the tour said this YouTube comment is theirs, and may
+    // approve its draft once (src/lib/tourClaim.ts). One visitor per comment.
+    tourClaimedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

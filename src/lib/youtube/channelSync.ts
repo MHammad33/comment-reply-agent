@@ -12,6 +12,11 @@ const CHANNEL_IMPORT_MAX = 200;
 // the inbox's live-update stream while someone has it open. A check with
 // nothing new is 1 quota unit, so at most 1,440 of the 10,000 daily units.
 export const CHANNEL_IMPORT_EVERY_MS = 60_000;
+// While a visitor on the tour waits for their comment, the tour checks this
+// often instead (2 quota units a check, only while someone is waiting).
+export const TOUR_CHECK_EVERY_MS = 15_000;
+// Check now (anyone can press it): at most one real check per 10 s.
+export const CHECK_NOW_EVERY_MS = 10_000;
 
 export type ChannelSync =
   | { ran: false; reason: "not_connected" | "not_due" | "no_api_key" }

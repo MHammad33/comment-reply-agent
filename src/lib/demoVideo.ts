@@ -1,6 +1,7 @@
 import { connectDb } from "@/lib/db";
-import type { DemoVideo } from "@/lib/guide";
 import { Post } from "@/models";
+
+export type DemoVideo = { title: string; url: string };
 
 // The video a visitor is sent to comment on: the newest video of the
 // connected channel that the app knows about. Null when there is none.

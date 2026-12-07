@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { cookies } from "next/headers";
 import { listComments, type CommentListItem } from "@/lib/comments";
 import { appBaseUrl } from "@/lib/links";
 import {
@@ -20,15 +19,14 @@ import { ReviewItem } from "./ReviewItem";
 import { AppHeader } from "./ui/AppHeader";
 import { CARD } from "./ui/Card";
 import { errInfo, logger } from "@/lib/log";
-import { isOwnerRequest } from "@/lib/http";
+import { claimedCommentId, isOwnerRequest } from "@/lib/http";
 import { needsOwner } from "@/lib/owner";
 import { getBrandName } from "@/lib/brand";
 import { SOURCE_PLATFORM, pickSource, type Source } from "@/lib/source";
 import { youTubeStatus } from "@/lib/youtube/connection";
 import { SourceTabs } from "./ui/SourceTabs";
-import { VisitorGuide } from "./ui/VisitorGuide";
-import { GUIDE_COOKIE, GUIDE_HIDDEN, type DemoVideo } from "@/lib/guide";
-import { demoVideo } from "@/lib/demoVideo";
+import { TourLink } from "./ui/Tour";
+import { CheckNow } from "./ui/CheckNow";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
@@ -56,25 +54,21 @@ async function CommentList({ searchParams }: { searchParams: PageProps<"/">["sea
 
   let comments: CommentListItem[];
   let owner: boolean;
+  let claimed: string | null;
   let brandName: string;
   let source: Source;
   let youtubeConnected: boolean;
-  let video: DemoVideo | null;
-  let guideOpen: boolean;
   const now = new Date();
   try {
     const [params, youtube] = await Promise.all([searchParams, youTubeStatus()]);
     youtubeConnected = youtube.connected !== null;
     source = pickSource(params.source, youtubeConnected);
-    let jar;
-    [comments, owner, brandName, video, jar] = await Promise.all([
+    [comments, owner, brandName, claimed] = await Promise.all([
       listComments(now, { platform: SOURCE_PLATFORM[source] }),
       isOwnerRequest(),
       getBrandName(),
-      demoVideo(youtube.connected?.channelId ?? null),
-      cookies(),
+      claimedCommentId(),
     ]);
-    guideOpen = jar.get(GUIDE_COOKIE)?.value !== GUIDE_HIDDEN;
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
@@ -84,14 +78,15 @@ async function CommentList({ searchParams }: { searchParams: PageProps<"/">["sea
     );
   }
 
-  // The owner knows the product; visitors get the "Try it" guide first.
+  // Visitors can replay the walkthrough (src/app/ui/Tour.tsx); the owner has no tour.
   const tabs = (
-    <>
-      {!owner && <VisitorGuide open={guideOpen} video={video} />}
-      <div>
-        <SourceTabs current={source} path="/" />
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <SourceTabs current={source} path="/" />
+      <div className="flex flex-wrap items-center gap-4">
+        {source === "youtube" && youtubeConnected && <CheckNow />}
+        {!owner && <TourLink />}
       </div>
-    </>
+    </div>
   );
   if (comments.length === 0) {
     return (
@@ -145,7 +140,7 @@ async function CommentList({ searchParams }: { searchParams: PageProps<"/">["sea
         </div>
       )}
       {sections.map((s) => (
-        <Section key={s.id} section={s} linkBase={linkBase} owner={owner} brandName={brandName} />
+        <Section key={s.id} section={s} linkBase={linkBase} owner={owner} claimed={claimed} brandName={brandName} />
       ))}
     </>
   );
@@ -160,11 +155,14 @@ function Section({
   section,
   linkBase,
   owner,
+  claimed,
   brandName,
 }: {
   section: InboxSection<CommentListItem>;
   linkBase: string;
   owner: boolean;
+  // The visitor's own YouTube comment from the tour: Approve, Reject, Regenerate.
+  claimed: string | null;
   brandName: string;
 }) {
   const showPost = postTitleChanges(section.items.map((c) => c.postTitle));
@@ -177,7 +175,8 @@ function Section({
       linkBase={linkBase}
       showLabel={showLabel}
       showPost={showPost[i]}
-      ownerOnly={!owner && needsOwner(c.platform)}
+      ownerOnly={!owner && needsOwner(c.platform) && c.id !== claimed}
+      ownComment={!owner && c.id === claimed}
       brandName={brandName}
     />
   );

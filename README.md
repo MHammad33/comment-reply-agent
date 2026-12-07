@@ -10,13 +10,15 @@ The demo brand is the product itself: Comment Reply Agent answers comments about
 
 ## Try it in 2 minutes
 
-Open the [live app](https://comment-reply-agent.vercel.app). The inbox shows the same steps to visitors. No sign-up.
+Open the [live app](https://comment-reply-agent.vercel.app). A 2-minute walkthrough starts on your first visit and points at each step in the app. No sign-up.
 
 **See it on real YouTube**
 
 1. Comment on [the product video](https://www.youtube.com/watch?v=UNn1Pd66dYU) from any Google account.
-2. Open the **YouTube** tab in the inbox. In about a minute your comment is there, labeled, with a reply drafted.
-3. Only the channel owner can approve, since approving posts as the real channel. Visitors can read the draft.
+2. Open the **YouTube** tab in the inbox. In about a minute your comment is there, labeled, with a reply drafted. The walkthrough asks which new comment is yours.
+3. Approve the draft. The reply posts on YouTube under your comment.
+
+Approving posts as the real channel, so a visitor can approve only the comment they picked as theirs on the walkthrough, only within 30 minutes of it arriving, and only the AI's draft as written: no editing. Everything else on YouTube is the owner's.
 
 **Run the whole loop yourself**
 

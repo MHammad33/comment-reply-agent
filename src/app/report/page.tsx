@@ -51,7 +51,7 @@ async function Stats({ searchParams }: { searchParams: PageProps<"/report">["sea
     <SourceTabs current={source} path="/report" />
     <p className="mt-3 text-[13px] text-muted">Numbers for {SOURCE_NAME[source]} only.</p>
     <div className="mt-6 space-y-10 text-[15px]">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="report-tiles">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="report-tiles" data-tour="report">
         <Tile label="Replies sent" value={report.repliesSent} hint={report.repliesSent ? null : "Approve a reply to see this"} />
         <Tile
           label="Median time to reply"
