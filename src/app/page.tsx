@@ -108,7 +108,7 @@ async function CommentList({ searchParams }: { searchParams: PageProps<"/">["sea
     );
   }
 
-  // Buyers first, then complaints, questions, other; longest waiting first.
+  // Buyers first, then complaints, questions, other; newest first in each.
   const { summary, sections } = buildInbox(comments, now);
   const [headline, ...rest] = summaryParts(summary);
   const linkBase = appBaseUrl();

@@ -43,9 +43,9 @@ describe("buildInbox", () => {
     expect(sections.map((s) => s.id)).toEqual(["buyers", "complaints", "questions", "other", "drafting", "spam", "done"]);
   });
 
-  it("shows the longest-waiting comment first in each section, by arrival in the inbox", () => {
-    expect(names("buyers")).toEqual(["buyer-old", "buyer-new"]);
-    expect(names("questions")).toEqual(["q-old", "legacy", "q-new"]);
+  it("shows the newest comment first in each section, by arrival in the inbox", () => {
+    expect(names("buyers")).toEqual(["buyer-new", "buyer-old"]);
+    expect(names("questions")).toEqual(["q-new", "legacy", "q-old"]);
   });
 
   it("shows the latest decision first in Done", () => {

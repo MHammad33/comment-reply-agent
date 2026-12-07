@@ -44,21 +44,23 @@ const SINCE_MARGIN_MS = 2 * 60_000;
 // Fired by "Take the tour" links.
 export const TOUR_START = "tour:start";
 
-const S = { welcome: 0, comment: 1, confirm: 2, arrived: 3, draft: 4, approve: 5, reject: 6, regen: 7, posted: 8, toReport: 9, report: 10, finale: 11 } as const;
-const COUNTED = 10; // "Step n of 10" (comment .. report)
+const S = { welcome: 0, comment: 1, confirm: 2, arrived: 3, draft: 4, approve: 5, reject: 6, regen: 7, posted: 8 } as const;
+const COUNTED = 8; // "Step n of 8" (comment .. posted)
 const INBOX = "/?source=youtube";
-const REPORT = "/report?source=youtube";
 
 function load(): Saved {
   try {
-    return { ...FRESH, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const s: Saved = { ...FRESH, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    // The tour used to go on to the Report (steps 9 and 10).
+    return { ...s, step: Math.min(s.step, S.posted) };
   } catch {
     return FRESH;
   }
 }
 
 const isApproved = (c: TourComment | null) => c?.reply?.status === "approved" || c?.reply?.status === "edited";
-const isDrafted = (c: TourComment | null) => !!c?.reply && c.status !== "new";
+const isRejected = (c: TourComment | null) => c?.status === "rejected" || c?.reply?.status === "rejected";
+const isDrafted =(c: TourComment | null) => !!c?.reply && c.status !== "new";
 
 export function Tour() {
   const pathname = usePathname();
@@ -76,6 +78,18 @@ export function Tour() {
     });
   }, []);
 
+  // Moves on only if the tour is still on one of `from`. A status check sent
+  // before the visitor acted can answer after it; checked against the step
+  // at that moment, it can never send them back.
+  const move = useCallback((from: number[], to: number) => {
+    setSaved((prev) => {
+      if (prev.status !== "active" || !from.includes(prev.step)) return prev;
+      const next = { ...prev, step: to };
+      localStorage.setItem(KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const refresh = useCallback(async () => {
     const q = new URLSearchParams();
     if (saved.since) q.set("since", saved.since);
@@ -84,15 +98,17 @@ export function Tour() {
     if (!res?.ok) return;
     const d: TourData = await res.json();
     setData(d);
-    if (saved.status !== "active") return;
     // Move on when the server shows it happened.
-    if (saved.step === S.comment && d.candidates.length) save({ step: S.confirm });
-    else if (saved.step === S.confirm && !d.comment && !d.candidates.length) save({ step: S.comment });
-    // The visitor clicked Report themselves.
-    if (saved.step === S.toReport && window.location.pathname.startsWith("/report")) save({ step: S.report });
-    // Approving or rejecting while the buttons are being explained counts too.
-    else if (saved.step >= S.approve && saved.step <= S.regen && isApproved(d.comment)) save({ step: S.posted });
-  }, [saved, save]);
+    if (d.comment) {
+      // A comment is picked: never wait for one again.
+      if (isApproved(d.comment)) move([S.approve, S.reject, S.regen], S.posted);
+    } else if (d.candidates.length) {
+      move([S.comment], S.confirm);
+    } else {
+      // The offered comment is gone (deleted, or someone else picked it).
+      move([S.confirm], S.comment);
+    }
+  }, [saved.since, saved.skip, move]);
 
   // On start, on each page and after each step. A timer, so quick changes load once.
   useEffect(() => {
@@ -117,13 +133,15 @@ export function Tour() {
   const step = saved.step;
   const c = data?.comment ?? null;
   const candidate = data?.candidates[0] ?? null;
-  const rect = useTargetRect(targetFor(step, c?.id ?? null, candidate?.id ?? null));
+  const target = useTargetRect(targetFor(step, c?.id ?? null, candidate?.id ?? null, isApproved(c)));
+  const rect = target?.rect ?? null;
 
   if (!data || data.owner || !data.connected || pathname.startsWith("/r/")) return null;
   if (saved.status === "skipped" || saved.status === "done") return null;
 
   const skip = () => save({ status: "skipped" });
   const pause = () => save({ status: "paused" });
+  const finish = () => save({ status: "done" });
   const go = (nextStep: number, href?: string) => {
     setError(null);
     save({ status: "active", step: nextStep });
@@ -159,31 +177,36 @@ export function Tour() {
   const notMine = (id: string) => save({ step: S.comment, skip: [...saved.skip, id] });
 
   if (saved.status === "new" || step === S.welcome) {
+    // This browser already picked a comment: carry on with it, or start over.
+    // A rejected comment has nothing left to show: only Start over.
+    const resume = c && !isRejected(c) && (() => go(isApproved(c) ? S.posted : isDrafted(c) ? S.draft : S.arrived, `${INBOX}#c-${c.id}`));
     return (
-      <Centered onClose={skip}>
+      <Centered>
         <h2 className="text-xl font-semibold tracking-tight">Try it on real YouTube</h2>
         <p className="mt-2 text-[15px] text-muted">AI drafts replies to a brand&apos;s comments. A person approves before anything posts.</p>
-        <p className="mt-2 text-[15px] text-muted">Comment on a real video, approve the reply, and see it on YouTube. 2 minutes.</p>
+        {c && resume ? (
+          <p className="mt-2 text-[15px] text-muted">
+            Your comment: <strong className="text-foreground">{c.authorName}</strong>, &ldquo;{c.text}&rdquo;
+          </p>
+        ) : (
+          <p className="mt-2 text-[15px] text-muted">Comment on a real video, approve the reply, and see it on YouTube. 2 minutes.</p>
+        )}
         <div className="mt-5 flex items-center justify-between gap-3">
           <button type="button" onClick={skip} className="text-[15px] text-muted hover:text-foreground">
             Skip
           </button>
-          <Button variant="primary" onClick={() => void startCommenting()}>
-            Start
-          </Button>
-        </div>
-      </Centered>
-    );
-  }
-  if (step === S.finale) {
-    return (
-      <Centered onClose={() => save({ status: "done" })}>
-        <h2 className="text-xl font-semibold tracking-tight">That&apos;s the whole loop</h2>
-        <p className="mt-2 text-[15px] text-muted">Comment in, AI draft, human approval, reply posted, clicks tracked.</p>
-        <div className="mt-5 flex justify-end">
-          <Button variant="primary" onClick={() => save({ status: "done" })}>
-            Done
-          </Button>
+          {resume ? (
+            <span className="flex flex-wrap justify-end gap-2">
+              <Button onClick={() => void startCommenting()}>Start over</Button>
+              <Button variant="primary" onClick={resume}>
+                Continue with it
+              </Button>
+            </span>
+          ) : (
+            <Button variant="primary" onClick={() => void startCommenting()}>
+              Start
+            </Button>
+          )}
         </div>
       </Centered>
     );
@@ -191,11 +214,9 @@ export function Tour() {
 
   // Each step happens on one page. Elsewhere, or when minimized, a pill
   // brings the visitor back. Only the pill's ✕ ends the tour.
-  const onReport = pathname.startsWith("/report");
-  // "Open the Report" works from any page: it waits for the visitor's click.
-  const offPage = step === S.toReport ? false : (step === S.report) !== onReport || (step !== S.report && pathname !== "/");
+  const offPage = pathname !== "/";
   if (offPage || saved.status === "paused") {
-    const href = step === S.report ? REPORT : c ? `${INBOX}#c-${c.id}` : INBOX;
+    const href = c ? `${INBOX}#c-${c.id}` : INBOX;
     return (
       <div className="fixed right-4 bottom-4 z-50 flex items-center gap-1 rounded-full bg-accent py-1 pr-1 pl-4 text-white shadow-lg" data-testid="tour-pill">
         <button
@@ -224,8 +245,8 @@ export function Tour() {
   );
 
   // Rejected while the buttons are being explained: say so, then move on.
-  const rejected = c?.reply?.status === "rejected" && (
-    <Body title="Rejected" next={() => go(S.toReport)}>
+  const rejected = isRejected(c) && (
+    <Body title="Rejected" next={finish} nextLabel="Finish">
       Nothing was posted.
     </Body>
   );
@@ -307,7 +328,7 @@ export function Tour() {
       break;
     case S.regen:
       bubble = rejected || (
-        <Body title="Regenerate" next={() => go(S.toReport)}>
+        <Body title="Regenerate" next={() => go(S.posted)}>
           Writes a new draft if this one isn&apos;t right.
           {findIt}
         </Body>
@@ -316,7 +337,7 @@ export function Tour() {
     case S.posted:
       bubble =
         c?.reply?.postState === "posted" ? (
-          <Body title="It's on YouTube" next={() => go(S.toReport)}>
+          <Body title="It's on YouTube" next={finish} nextLabel="Finish">
             The reply is live under your comment. Its link is tracked.
             {c.reply.url && (
               <span className="mt-3 block">
@@ -327,8 +348,13 @@ export function Tour() {
             )}
           </Body>
         ) : c?.reply?.postState === "failed" || c?.reply?.postState === "not_postable" ? (
-          <Body title="It couldn't be posted" next={() => go(S.toReport)}>
+          <Body title="It couldn't be posted" next={finish} nextLabel="Finish">
             YouTube refused it. The card says why.
+          </Body>
+        ) : !isApproved(c) ? (
+          <Body title="See it on YouTube" next={finish} nextLabel="Finish">
+            Approve it and the reply goes live under your comment. Or finish here.
+            {findIt}
           </Body>
         ) : (
           <Body title="Posting to YouTube" waiting="Posting">
@@ -337,35 +363,30 @@ export function Tour() {
           </Body>
         );
       break;
-    case S.toReport:
-      bubble = (
-        <Body title="Open the Report">
-          Click <strong className="text-foreground">Report</strong> at the top{" "}
-          <span className="sm:hidden">(in the menu)</span>.
-        </Body>
-      );
-      break;
-    case S.report:
-      bubble = (
-        <Body title="The Report" next={() => go(S.finale)} nextLabel="Finish">
-          Replies sent, time to reply, and clicks. Yours is counted.
-        </Body>
-      );
-      break;
   }
 
   return (
     <>
-      {rect ? (
+      <ScrollLock />
+      {target ? (
+        // Placed on the page, not the screen: while the page scrolls to the
+        // element it moves with it, and the glide is only from one element
+        // to the next.
         <div
           aria-hidden
-          className="pointer-events-none fixed z-40 rounded-xl ring-2 ring-accent transition-all duration-300"
-          style={{ top: rect.top - 6, left: rect.left - 6, width: rect.width + 12, height: rect.height + 12, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.55)" }}
+          className={`pointer-events-none z-40 rounded-xl ring-2 ring-accent transition-[top,left,width,height] duration-300 ease-out motion-reduce:transition-none ${target.fixed ? "fixed" : "absolute"}`}
+          style={{
+            top: target.box.top - 6,
+            left: target.box.left - 6,
+            width: target.box.width + 12,
+            height: target.box.height + 12,
+            boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.55)",
+          }}
         />
       ) : (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-40 bg-black/55" />
       )}
-      <Bubble rect={rect} n={step} onClose={pause}>
+      <Bubble rect={rect} moving={!!target?.moving} n={step} onClose={pause}>
         {bubble}
         {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
       </Bubble>
@@ -384,14 +405,16 @@ export function TourLink() {
 
 // The element a step points at, as selectors tried in order ("a || b").
 // Null: nothing to point at (the bubble waits in the middle).
-function targetFor(step: number, commentId: string | null, candidateId: string | null): string | null {
+function targetFor(step: number, commentId: string | null, candidateId: string | null, approved: boolean): string | null {
   const card = commentId ? `#c-${commentId}` : null;
   switch (step) {
     case S.confirm:
       return candidateId && `#c-${candidateId}`;
     case S.arrived:
-    case S.posted:
       return card;
+    case S.posted:
+      // Not approved yet: point at Approve.
+      return card && (approved ? card : `${card} [data-tour=approve] || ${card}`);
     case S.draft:
       return card && `${card} [data-tour=draft] || ${card}`;
     case S.regen:
@@ -400,10 +423,6 @@ function targetFor(step: number, commentId: string | null, candidateId: string |
       return card && `${card} [data-tour=reject] || ${card}`;
     case S.approve:
       return card && `${card} [data-tour=approve] || ${card}`;
-    case S.toReport:
-      return 'nav[aria-label="Main"] a[href="/report"] || button[aria-controls="mobile-menu"]';
-    case S.report:
-      return "[data-tour=report]";
     default:
       return null;
   }
@@ -457,7 +476,21 @@ const BUBBLE_W = 340;
 // Beside the element: below it when there's room, else above, and always
 // fully on screen (an element still scrolling into view never pushes the
 // buttons off the edge). On phones, a sheet at the bottom of the screen.
-function Bubble({ rect, n, onClose, children }: { rect: DOMRect | null; n: number; onClose: () => void; children: React.ReactNode }) {
+function Bubble({
+  rect,
+  moving,
+  n,
+  onClose,
+  children,
+}: {
+  rect: DOMRect | null;
+  // While the element moves (the page scrolling to it), the bubble waits
+  // hidden and fades in beside it once it stops, instead of chasing it.
+  moving: boolean;
+  n: number;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   const [height, setHeight] = useState(220);
   const measure = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
@@ -470,11 +503,18 @@ function Bubble({ rect, n, onClose, children }: { rect: DOMRect | null; n: numbe
   const visible = rect && rect.bottom > 0 && rect.top < vh;
   let style: React.CSSProperties = {};
   if (!small && rect && visible) {
-    const left = Math.min(Math.max(12, rect.left), window.innerWidth - BUBBLE_W - 12);
-    const below = rect.bottom + 18;
-    const above = rect.top - 18 - height;
-    const top = below + height <= vh - 12 ? below : above >= 12 ? above : vh - height - 12;
-    style = { top: Math.max(12, top), left, width: BUBBLE_W };
+    // First place with room, so the bubble never covers what is lit:
+    // below, to the right, above, to the left. Else pinned to the bottom.
+    const vw = window.innerWidth;
+    const gap = 18;
+    const alignedLeft = Math.min(Math.max(12, rect.left), vw - BUBBLE_W - 12);
+    const sideTop = Math.min(Math.max(12, rect.top - 8), vh - height - 12);
+    if (rect.bottom + gap + height <= vh - 12) style = { top: rect.bottom + gap, left: alignedLeft };
+    else if (rect.right + gap + BUBBLE_W <= vw - 12) style = { top: sideTop, left: rect.right + gap };
+    else if (rect.top - gap - height >= 12) style = { top: rect.top - gap - height, left: alignedLeft };
+    else if (rect.left - gap - BUBBLE_W >= 12) style = { top: sideTop, left: rect.left - gap - BUBBLE_W };
+    else style = { top: vh - height - 12, left: alignedLeft };
+    style.width = BUBBLE_W;
   } else if (!small) {
     style = { top: Math.max(12, (vh - height) / 2), left: "50%", width: BUBBLE_W, transform: "translateX(-50%)" };
   }
@@ -483,7 +523,9 @@ function Bubble({ rect, n, onClose, children }: { rect: DOMRect | null; n: numbe
       ref={measure}
       role="dialog"
       aria-label="Tour"
-      className={`fixed z-50 max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl bg-surface p-4 shadow-2xl ring-1 ring-black/10 transition-[top,left] duration-300 dark:ring-white/10 ${small ? "inset-x-2 bottom-2" : ""}`}
+      className={`fixed z-50 max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl bg-surface p-4 shadow-2xl ring-1 ring-black/10 dark:ring-white/10 ${small ? "inset-x-2 bottom-2" : ""} ${
+        moving && !small ? "pointer-events-none opacity-0" : "opacity-100 transition-opacity duration-200"
+      }`}
       style={style}
       data-testid="tour"
     >
@@ -500,13 +542,17 @@ function Bubble({ rect, n, onClose, children }: { rect: DOMRect | null; n: numbe
   );
 }
 
-function Centered({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2 sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl" data-testid="tour-welcome">
-        {children}
+    <>
+      <ScrollLock />
+      {/* Clicks on the dimmed page do nothing: a stray click must not end the tour. */}
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2 sm:items-center sm:p-4">
+        <div role="dialog" aria-modal className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl" data-testid="tour-welcome">
+          {children}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -521,6 +567,28 @@ function CheckedAgo({ iso }: { iso: string }) {
   return <span className="tabular-nums"> · checked {s < 90 ? `${s} s` : `${Math.round(s / 60)} min`} ago</span>;
 }
 
+// While the page is dimmed, it doesn't scroll: the spotlight stays on its
+// element. The tour itself still scrolls to each element (scrollIntoView
+// works on a locked page), and the bubble scrolls inside if it is tall.
+function ScrollLock() {
+  useEffect(() => {
+    const html = document.documentElement;
+    const before = { overflow: html.style.overflow, gutter: html.style.scrollbarGutter, pad: document.body.style.paddingBottom };
+    html.style.overflow = "hidden";
+    // Room below the last card, so any element can scroll to the middle of
+    // the screen with space under it for the bubble.
+    document.body.style.paddingBottom = "60vh";
+    // Keep the scrollbar's space, so the page doesn't shift sideways.
+    html.style.scrollbarGutter = "stable";
+    return () => {
+      html.style.overflow = before.overflow;
+      html.style.scrollbarGutter = before.gutter;
+      document.body.style.paddingBottom = before.pad;
+    };
+  }, []);
+  return null;
+}
+
 function Close() {
   return (
     <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -531,27 +599,61 @@ function Close() {
 
 // Where the target is on screen, kept current through scrolling, resizing and
 // live updates. Scrolls it into view the first time it is found.
-function useTargetRect(selector: string | null): DOMRect | null {
-  const [rect, setRect] = useState<DOMRect | null>(null);
+type Target = {
+  // On screen, for placing the bubble.
+  rect: DOMRect;
+  // Where the spotlight goes: page coordinates, so it moves with the page
+  // while it scrolls, or screen coordinates for an element in a fixed bar.
+  box: { top: number; left: number; width: number; height: number };
+  fixed: boolean;
+  // Moved in the last moment (scrolling to it, or the page changed).
+  moving: boolean;
+};
+
+function inFixedBar(el: Element): boolean {
+  for (let e: Element | null = el; e; e = e.parentElement) {
+    const p = getComputedStyle(e).position;
+    if (p === "fixed" || p === "sticky") return true;
+  }
+  return false;
+}
+
+function useTargetRect(selector: string | null): Target | null {
+  const [target, setTarget] = useState<Target | null>(null);
   const shown = useRef<string | null>(null);
   useEffect(() => {
     let frame = 0;
     let last = "";
+    let lastEl: Element | null = null;
+    let fixed = false;
     let lastScroll = 0;
+    let movedAt = 0;
+    let moving = false;
     const tick = () => {
       const el = selector ? selector.split(" || ").reduce<Element | null>((found, sel) => found ?? document.querySelector(sel), null) : null;
+      if (el !== lastEl) {
+        lastEl = el;
+        fixed = el ? inFixedBar(el) : false;
+      }
       const r = el?.getBoundingClientRect() ?? null;
       const key = r ? `${r.top}|${r.left}|${r.width}|${r.height}` : "";
-      if (key !== last) {
+      const now = performance.now();
+      if (key !== last) movedAt = now;
+      const nowMoving = now - movedAt < 180;
+      if (key !== last || nowMoving !== moving) {
         last = key;
-        setRect(r);
+        moving = nowMoving;
+        const dx = fixed ? 0 : window.scrollX;
+        const dy = fixed ? 0 : window.scrollY;
+        setTarget(r && { rect: r, box: { top: r.top + dy, left: r.left + dx, width: r.width, height: r.height }, fixed, moving });
       }
       // Bring it into view, and again if a live update or a reload cut the
       // scroll short (at most 3 tries a step, so the visitor can scroll away).
       if (el && r && selector) {
         const inView = r.top >= 0 && r.bottom <= window.innerHeight;
         const tries = shown.current?.startsWith(selector + "#") ? Number(shown.current.split("#").pop()) : 0;
-        if (!inView && tries < 3 && performance.now() - lastScroll > 1200) {
+        // Once per step to center it, then again only if it is out of view.
+        if ((tries === 0 || !inView) && tries < 3 && performance.now() - lastScroll > 1200) {
           shown.current = `${selector}#${tries + 1}`;
           lastScroll = performance.now();
           el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -562,5 +664,5 @@ function useTargetRect(selector: string | null): DOMRect | null {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [selector]);
-  return selector ? rect : null;
+  return selector ? target : null;
 }
