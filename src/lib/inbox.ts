@@ -64,8 +64,10 @@ function sectionOf(c: InboxComment, now: Date): SectionId {
   }
 }
 
-// Sections in inbox order, empty ones left out. Longest waiting first inside
-// each, except Done, which shows the latest decision first.
+// Sections in inbox order, empty ones left out. Newest first inside each, so
+// a comment that just came in is on top (and never behind "Show N more");
+// Done shows the latest decision first. The summary still says how long the
+// oldest buyer has waited.
 export function buildInbox<T extends InboxComment>(
   comments: T[],
   now: Date,
@@ -75,7 +77,7 @@ export function buildInbox<T extends InboxComment>(
 
   for (const [id, items] of byId) {
     items.sort((a, b) =>
-      id === "done" ? time(b.updatedAt) - time(a.updatedAt) : time(a.createdAt) - time(b.createdAt),
+      id === "done" ? time(b.updatedAt) - time(a.updatedAt) : time(b.createdAt) - time(a.createdAt),
     );
   }
 
@@ -84,7 +86,7 @@ export function buildInbox<T extends InboxComment>(
   const buyers = waiting("buyers");
   const summary: InboxSummary = {
     buyers: buyers.length,
-    oldestBuyerMs: buyers.length ? Math.max(0, now.getTime() - time(buyers[0].createdAt)) : null,
+    oldestBuyerMs: buyers.length ? Math.max(0, now.getTime() - Math.min(...buyers.map((b) => time(b.createdAt)))) : null,
     complaints: waiting("complaints").length,
     questions: waiting("questions").length,
   };
@@ -123,7 +125,7 @@ export function collapsedLabel(id: SectionId, count: number): string {
 
 // Calmer inbox: how much of each section shows at first.
 // Buyers and complaints are the work that matters: always shown in full.
-// Longer sections show the longest-waiting few, the rest behind "Show N more".
+// Longer sections show the newest few, the rest behind "Show N more".
 export const FIRST_SHOWN = 3;
 
 export function shownAtFirst(id: SectionId, count: number): number {
