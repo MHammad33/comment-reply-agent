@@ -182,3 +182,60 @@ export function BrandForm(initial: BrandFields) {
     </div>
   );
 }
+
+// Channel owner sign-in. Unlocks Approve on YouTube comments in this browser.
+export function OwnerForm({ owner }: { owner: boolean }) {
+  const router = useRouter();
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function act(method: "POST" | "DELETE") {
+    setBusy(true);
+    setMessage(null);
+    const { ok, data } = await send("/api/owner", method, method === "POST" ? { secret } : undefined);
+    setBusy(false);
+    setSecret(""); // never keep the secret in the page longer than needed
+    setMessage({ ok, text: ok ? (method === "POST" ? "Signed in." : "Signed out.") : data.error });
+    router.refresh();
+  }
+
+  if (owner) {
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+        <span className="text-[15px]">You are signed in as the channel owner in this browser.</span>
+        <Button disabled={busy} onClick={() => act("DELETE")}>
+          Sign out
+        </Button>
+        {message && <span className={messageTone(message.ok)}>{message.text}</span>}
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="mt-4 space-y-4 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        act("POST");
+      }}
+    >
+      <label className={label}>
+        Owner secret
+        <input
+          className={input}
+          type="password"
+          autoComplete="current-password"
+          value={secret}
+          onChange={(e) => setSecret(e.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="primary" type="submit" disabled={busy || !secret.trim()}>
+          Sign in
+        </Button>
+        {message && <span className={messageTone(message.ok)}>{message.text}</span>}
+      </div>
+    </form>
+  );
+}

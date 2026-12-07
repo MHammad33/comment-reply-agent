@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { z } from "zod";
 import { AppError, badRequest } from "@/lib/errors";
 import { errInfo, logger } from "@/lib/log";
+import { OWNER_COOKIE, assertCanDecide, isOwnerToken } from "@/lib/owner";
 import {
   VISITOR_COOKIE,
   openVisitorSettings,
@@ -46,4 +47,14 @@ export async function readVisitorSettings(): Promise<VisitorSettings | null> {
 // LLM config for this request: the visitor's cookie first, then server env.
 export async function llmConfigForRequest() {
   return resolveLlmConfig(await readVisitorSettings());
+}
+
+// Whether this browser is signed in as the channel owner (src/lib/owner.ts).
+export async function isOwnerRequest(): Promise<boolean> {
+  return isOwnerToken((await cookies()).get(OWNER_COOKIE)?.value);
+}
+
+// Every route that decides or posts a reply calls this first.
+export async function assertRequestCanDecide(replyId: string): Promise<void> {
+  await assertCanDecide(replyId, await isOwnerRequest());
 }

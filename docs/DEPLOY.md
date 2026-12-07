@@ -53,7 +53,49 @@ URL they were created with, so set it before approving buy replies.
 - Background job: Vercel Hobby cron runs at most daily. New sandbox comments
   are drafted as they arrive without it. For retries and YouTube import, an
   outside scheduler (for example cron-job.org) can `POST /api/jobs/tick` every
-  minute with the `x-job-secret: <JOB_SECRET>` header. Not set up yet.
+  minute with the `x-job-secret: <JOB_SECRET>` header. See "YouTube on the
+  live demo" below.
+
+## YouTube on the live demo
+
+The live demo can watch a real YouTube video on the owner's channel: its
+comments come into the inbox, get drafted, and the owner's approved replies
+post back to YouTube. Visitors can read those comments and drafts, but only the
+signed-in owner can approve them, since approving posts as the real channel
+(`src/lib/owner.ts`). The sandbox post stays open to everyone.
+
+Before you start, the video must be **public** and **not made for kids**.
+YouTube turns comments off on videos made for kids.
+
+1. On your machine, run `npm run youtube:connect`. It writes
+   `YOUTUBE_REFRESH_TOKEN` and `YOUTUBE_CHANNEL_ID` to `.env.local`.
+2. In Vercel, add these Production variables:
+
+   | Name | Value |
+   | --- | --- |
+   | `YOUTUBE_API_KEY` | from `.env.local` |
+   | `GOOGLE_OAUTH_CLIENT_ID` | from `.env.local` |
+   | `GOOGLE_OAUTH_CLIENT_SECRET` | from `.env.local` |
+   | `YOUTUBE_REFRESH_TOKEN` | from `.env.local` |
+   | `YOUTUBE_CHANNEL_ID` | from `.env.local` |
+   | `YOUTUBE_WATCH_VIDEO_IDS` | the video id or URL |
+   | `OWNER_SECRET` | random, at least 16 characters |
+
+3. Redeploy, so the new variables apply.
+4. On cron-job.org, create a job that runs every minute:
+   - URL: `https://comment-reply-agent.vercel.app/api/jobs/tick`
+   - Method: `POST`
+   - Header: `x-job-secret` with the value of `JOB_SECRET`
+5. Open **Settings** on the live site and sign in with `OWNER_SECRET`.
+6. Comment on the video. It shows up in the inbox within about 6 minutes
+   (import runs every 5 minutes on the every-minute job).
+
+The job also retries failed drafts and posts. Approving a reply posts it about
+10 seconds later, after the undo window, without waiting for the job.
+
+**Token expiry:** while the Google OAuth app is in Testing mode, Google expires
+the refresh token after 7 days. Run step 1 again, then update
+`YOUTUBE_REFRESH_TOKEN` in Vercel and redeploy.
 
 ## Cloud Run (alternative)
 

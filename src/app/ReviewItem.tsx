@@ -26,16 +26,20 @@ async function post(url: string, body?: unknown): Promise<string | null> {
 // linkBase is APP_BASE_URL from the server: only our own short links become clickable.
 // showLabel / showPost: the inbox hides the label badge inside its own section,
 // and the post title when it is the same as the card above.
+// ownerOnly: a YouTube comment seen by a visitor. Read only: approving would
+// post as the owner's channel, so only the signed-in owner gets the buttons.
 export function ReviewItem({
   comment,
   linkBase,
   showLabel = true,
   showPost = true,
+  ownerOnly = false,
 }: {
   comment: CommentListItem;
   linkBase: string;
   showLabel?: boolean;
   showPost?: boolean;
+  ownerOnly?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -168,14 +172,23 @@ export function ReviewItem({
         <UndoLine
           until={comment.undoUntil}
           busy={busy}
-          onUndo={() => run(`/api/replies/${reply.id}/undo`)}
-          fallback={<PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />}
+          onUndo={ownerOnly ? null : () => run(`/api/replies/${reply.id}/undo`)}
+          fallback={<PostingLine post={reply.post} busy={busy} onRetry={ownerOnly ? null : () => run(`/api/replies/${reply.id}/post`)} />}
         />
       ) : (
-        reply?.post && <PostingLine post={reply.post} busy={busy} onRetry={() => run(`/api/replies/${reply.id}/post`)} />
+        reply?.post && <PostingLine post={reply.post} busy={busy} onRetry={ownerOnly ? null : () => run(`/api/replies/${reply.id}/post`)} />
       )}
 
-      {undecided && (
+      {undecided && ownerOnly && (
+        <p className="mt-3 text-[13px] text-muted" data-testid="owner-only">
+          Approving posts this reply on YouTube, so only the channel owner can do it.{" "}
+          <a href="/sandbox" target="_blank" className="font-medium text-accent-text hover:underline">
+            Try the full loop on the sandbox post ↗
+          </a>
+        </p>
+      )}
+
+      {undecided && !ownerOnly && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!reply && drafting?.state === "needs_attention" && (
             <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
@@ -268,7 +281,8 @@ function DraftingLine({ drafting }: { drafting: DraftingState }) {
 
 // Just approved: a few seconds to take it back before it goes out.
 // Server render has no clock yet (now is 0): show Undo without the count.
-function UndoLine({ until, busy, onUndo, fallback }: { until: string; busy: boolean; onUndo: () => void; fallback: React.ReactNode }) {
+// onUndo null: a visitor watching the owner's YouTube reply, no button.
+function UndoLine({ until, busy, onUndo, fallback }: { until: string; busy: boolean; onUndo: (() => void) | null; fallback: React.ReactNode }) {
   const now = useNow();
   const left = new Date(until).getTime() - now;
   if (now && left <= 0) return fallback;
@@ -278,15 +292,18 @@ function UndoLine({ until, busy, onUndo, fallback }: { until: string; busy: bool
       <span className="text-muted" suppressHydrationWarning>
         {now ? `Posting in ${Math.ceil(left / 1000)} s` : "Posting shortly"}
       </span>
-      <Button disabled={busy} data-key="u" onClick={onUndo}>
-        Undo
-      </Button>
+      {onUndo && (
+        <Button disabled={busy} data-key="u" onClick={onUndo}>
+          Undo
+        </Button>
+      )}
     </div>
   );
 }
 
 // Where an approved reply is on its way out. Status chip plus one plain line.
-function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; onRetry: () => void }) {
+// onRetry null: a visitor, who sees the state but no retry button.
+function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; onRetry: (() => void) | null }) {
   const at = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
   const waiting = post.state === "pending" && post.error;
   return (
@@ -313,18 +330,22 @@ function PostingLine({ post, busy, onRetry }: { post: PostView; busy: boolean; o
         <>
           <Badge tone="red">Not posted</Badge>
           <span className="text-danger">{post.error}</span>
-          <Button disabled={busy} onClick={onRetry}>
-            Retry posting
-          </Button>
+          {onRetry && (
+            <Button disabled={busy} onClick={onRetry}>
+              Retry posting
+            </Button>
+          )}
         </>
       )}
       {post.state === "not_postable" && (
         <>
           <Badge tone="outline">Not posted</Badge>
           <span className="text-muted">{post.error}</span>
-          <Button variant="ghost" disabled={busy} onClick={onRetry}>
-            Try again
-          </Button>
+          {onRetry && (
+            <Button variant="ghost" disabled={busy} onClick={onRetry}>
+              Try again
+            </Button>
+          )}
         </>
       )}
     </div>
