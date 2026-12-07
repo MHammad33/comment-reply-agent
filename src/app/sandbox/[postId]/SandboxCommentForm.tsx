@@ -7,7 +7,7 @@ import { Button } from "../../ui/Button";
 const field =
   "w-full rounded-xl bg-fill px-3.5 py-2.5 text-base outline-none sm:text-[15px] transition focus:bg-surface focus:ring-3 focus:ring-accent/40";
 
-// A visitor comments as a customer. The comment goes into Brewline's inbox,
+// A visitor comments as a customer. The comment goes into the brand's inbox,
 // gets drafted, and its reply shows up here once the team approves it.
 export function SandboxCommentForm({ postId }: { postId: string }) {
   const router = useRouter();
@@ -29,7 +29,7 @@ export function SandboxCommentForm({ postId }: { postId: string }) {
     setBusy(false);
     if (!res.ok) return setMessage({ ok: false, text: data.error ?? `Could not post (${res.status})` });
     setText("");
-    setMessage({ ok: true, text: "Posted. It is in Brewline's inbox now; the reply appears here once the team approves it." });
+    setMessage({ ok: true, text: "Posted. It is in the inbox now; the reply appears here once the team approves it." });
     router.refresh();
   }
 
@@ -47,7 +47,7 @@ export function SandboxCommentForm({ postId }: { postId: string }) {
         />
         <textarea
           className={`${field} min-h-[40px] flex-1 resize-y`}
-          placeholder="Ask about price, shipping, or say what you think..."
+          placeholder="Ask how it works, or say what you think..."
           aria-label="Comment"
           rows={1}
           value={text}

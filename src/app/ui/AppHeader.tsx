@@ -21,9 +21,6 @@ export function AppHeader({ current }: { current: NavHref }) {
         <Link href="/" className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold tracking-tight" aria-label="Comment Reply Agent, Inbox">
           <AppIcon className="h-8 w-8 shrink-0 sm:h-7 sm:w-7" />
           <span className="hidden sm:inline">Comment Reply Agent</span>
-          <span className="text-[13px] font-normal text-muted" title="The brand these replies are written for">
-            Brewline
-          </span>
         </Link>
         <nav className="ml-auto hidden items-center rounded-lg bg-fill p-0.5 text-[13px] sm:flex" aria-label="Main">
           {LINKS.map((l) => (

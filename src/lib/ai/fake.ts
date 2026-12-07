@@ -13,14 +13,14 @@ const RULES: [Label, RegExp][] = [
   ],
   [
     "complaint",
-    /\b(not paying|hasn't shipped|no reply|sour|misleading|out of sync|tore|didn't work|frustrating|dull|difference back|has dropped|refund)\b/i,
+    /\b(not paying|hasn't shipped|no reply|sour|misleading|out of sync|tore|didn't work|frustrating|dull|difference back|has dropped|refund|never showed up|not great|too formal|seem broken|wrong page|twice)\b/i,
   ],
   [
     "wants_to_buy",
-    /\b(take my money|where can i buy|bulk pricing|to my cart|i'll take|want to get this|still available|combo price|want the same one)\b/i,
+    /\b(take my money|where can i buy|bulk pricing|to my cart|i'll take|want to get this|still available|combo price|want the same one|where can i try|sign me up|get access|pricing for)\b/i,
   ],
   // Last, so "Love this. Is it still available?" stays a buyer.
-  ["other", /\b(love this|loved|thanks for the video|great video|great channel|nicely done|so helpful|gorgeous)\b/i],
+  ["other", /\b(love this|loved|thanks for the video|great video|great channel|nicely done|so helpful|gorgeous|clean design)\b/i],
 ];
 
 const REPLIES: Record<Exclude<Label, "spam">, string> = {

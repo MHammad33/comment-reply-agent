@@ -6,11 +6,11 @@ An AI inbox that answers a brand's social comments, with a person approving ever
 
 Comment sections are full of buyers asking "where can I get this?" and "do you ship to Canada?". Nobody answers them fast, so the sale is lost. This app pulls the comments in, sorts them, drafts a reply in the brand's voice, and posts it once a person approves. Then it shows what those replies earned.
 
-The demo brand is **Brewline**, a made-up coffee gear shop.
+The demo brand is the product itself: Comment Reply Agent answers comments about Comment Reply Agent. Its brand facts describe what is built and what is not, so a reply never promises a feature that doesn't exist.
 
 ## Try it in a minute
 
-1. Open the [sandbox post](https://comment-reply-agent.vercel.app/sandbox) and leave a comment as a customer. Ask where to buy the grinder.
+1. Open the [sandbox post](https://comment-reply-agent.vercel.app/sandbox) and leave a comment as a customer. Ask how to try it.
 2. Open the **Inbox**. Your comment is there, labeled as a buyer, with a draft reply.
 3. Approve the draft. The reply shows up under your comment, with a tracked link.
 4. Click the link, then open **Report**. The click is counted.
@@ -80,7 +80,7 @@ You need Node 24 and Docker.
    ```
 
 3. Copy `.env.example` to `.env.local`. Set `LLM_PROVIDER=fake` to run with no API key.
-4. Load the Brewline demo data.
+4. Load the demo data.
 
    ```powershell
    npm run seed

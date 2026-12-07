@@ -6,99 +6,101 @@ import { connectDb } from "../src/lib/db";
 import { Brand, Click, Comment, Link, Post, Reply } from "../src/models";
 
 const BRAND = {
-  name: "Brewline",
+  name: "Comment Reply Agent",
   voice:
-    "Warm, short, coffee-nerd friendly. Plain English, no hype, max 2 sentences. " +
-    "Apologize once for complaints and offer a fix. " +
-    "Never promise refunds or discounts that are not in the brand facts.",
-  // Made up for the demo. Some seeded questions are answered here, some on purpose are not
-  // (noise level, S1 hopper fit, bulk pricing), so drafts must say the team will check.
+    "Friendly, plain and short, like the developer answering questions about their own tool. Max 2 sentences. " +
+    "Be honest about what is built and what is not. Thank people for bug reports and say it will be looked at. " +
+    "Never promise features, dates or prices that are not in the brand facts.",
+  // The product answering comments about itself. Some seeded questions are answered here, some on
+  // purpose are not (Urdu replies, team seats, a Shopify date), so drafts must say the team will check.
   facts: [
-    "Shipping: we ship to the US, Canada, the UK and the EU. Orders ship within 2 business days.",
-    "Free shipping on orders over $50. Below that, shipping is a flat $6.",
-    "Returns: unused items within 30 days for a full refund. Faulty items are replaced free within 1 year.",
-    "No price adjustments for orders placed before a sale starts.",
-    "Burr Grinder S2: $149. 40 mm steel conical burrs, 31 grind settings. For pour-over, drip and French press. Not fine enough for espresso. Colors: black and white.",
-    "Pour-over kit: $59. Glass dripper (size 02), 600 ml server and 100 paper filters. In stock.",
-    "Replacement paper filters: $8 for 100.",
-    "Gooseneck kettle: $79. Electric, 1 litre, set the temperature from 40 to 100 C. It is the kettle in our V60 video.",
-    "Holiday sale: 25% off pour-over kits and gift bundles until December 31, 2026. Not on the S2 grinder. No code needed, the price drops at checkout.",
-    "The sale does not stack with loyalty points.",
-    "No gift wrapping. You can add a gift note at checkout.",
+    "Comment Reply Agent is an AI inbox for a brand's social comments. It labels each comment (buyer, complaint, question, spam, other) and drafts a reply in the brand's voice.",
+    "The labels come from the AI reading each comment, in one call that also writes the draft. There are no keyword rules in the live app.",
+    "Spam is never deleted. It gets no draft and waits in a closed Spam section of the inbox.",
+    "A person approves, edits or rejects every reply before it posts. Nothing is posted without approval. There is a 10 second undo after approving.",
+    "Platforms: YouTube works today. It imports comments from the brand's own videos and posts approved replies. Instagram and TikTok are planned, not built.",
+    "The AI only states facts the brand wrote in Settings. Drafts that mention prices, refunds, shipping or discounts get a warning to check before approving.",
+    "Buyer replies get a tracked short link. The Report counts human clicks (link-preview bots are left out), replies sent, median time to reply and the share approved without edits.",
+    "AI providers: Google Gemini, Groq or OpenAI. A visitor can add their own API key in Settings. The key is encrypted in a browser cookie and never stored on the server.",
+    "The live demo is free to try with no sign-up. Comment on the sandbox post as a customer, approve the draft in the inbox, and watch the reply appear.",
+    "It is a demo project, not a paid product yet. There is no pricing and no accounts.",
+    "Sales tracking through Shopify is an idea for later, not built.",
   ].join("\n"),
-  signOff: "- Brewline team",
-  productUrl: "https://example.com/brewline/shop",
+  signOff: "- Comment Reply Agent",
+  productUrl: "https://comment-reply-agent.vercel.app",
 };
 
 const posts = [
   {
     externalId: "fake-post-1",
-    title: "Meet the Brewline Burr Grinder S2",
-    url: "https://example.com/brewline/posts/burr-grinder-s2",
+    title: "Meet Comment Reply Agent: AI drafts, you approve",
+    url: "https://comment-reply-agent.vercel.app/sandbox",
   },
   {
     externalId: "fake-post-2",
-    title: "How to brew a perfect V60 in 3 minutes",
-    url: "https://example.com/brewline/posts/v60-guide",
+    title: "Buyers first: how the inbox sorts your comments",
+    url: "https://comment-reply-agent.vercel.app/sandbox",
   },
   {
     externalId: "fake-post-3",
-    title: "Holiday sale: 25% off pour-over kits",
-    url: "https://example.com/brewline/posts/holiday-sale",
+    title: "Now replying on YouTube",
+    url: "https://comment-reply-agent.vercel.app/sandbox",
   },
 ];
 
-// [postIndex, authorName, text]. Written by hand so Day 2 labeling has
-// realistic material: roughly 8 each of question, complaint, wants_to_buy, spam, plus 4 other.
+// [postIndex, authorName, text]. Written by hand so labeling has realistic
+// material: roughly 8 each of question, complaint, wants_to_buy, spam, plus 4 other.
 const comments: [number, string, string][] = [
-  // Grinder launch
-  [0, "ayesha.brews", "Does the S2 handle espresso fine enough, or is it pour-over only?"],
-  [0, "mike_t", "How loud is it compared to the S1? My kids wake up early."],
-  [0, "coffeegeek88", "Where can I buy this? Not seeing it on your site yet."],
-  [0, "sara.k", "My S1 burrs went dull after 6 months. Not paying for another one of these."],
-  [0, "danielr", "Take my money. Is there a black version?"],
+  // Launch
+  [0, "ayesha.social", "Does it post replies on its own, or do I have to approve each one?"],
+  [0, "mike_t", "Which AI model writes the replies? Can I use my own OpenAI key?"],
+  [0, "growth.sara", "Where can I try this? I run comments for three beauty brands."],
+  [0, "dan.builds", "Approved a reply and it never showed up on YouTube. Waited 20 minutes."],
+  [0, "omar.f", "Take my money. Is there a version for agencies with several brands?"],
   [0, "free_followers_now", "Get 10k followers in 24 hours!!! DM me now"],
-  [0, "hamza.codes", "What is the retention like? Coffee stuck in the chute was my S1 problem."],
-  [0, "lina_m", "Ordered the S1 three weeks ago and it still hasn't shipped. No reply to my emails."],
+  [0, "hamza.codes", "Does it reply in the same language as the comment? Half my audience writes in Urdu."],
+  [0, "lina_m", "It labeled a real customer question as spam. Not great when that's a sale."],
   [0, "crypto_king_77", "I made $5,000 this week with this trading bot, link in bio"],
-  [0, "omar.f", "Need two of these for our cafe. Do you do bulk pricing?"],
-  [0, "jen.pours", "Is the S2 compatible with the S1 hopper?"],
-  // V60 guide
-  [1, "priya", "What water temperature do you use for light roasts?"],
-  [1, "tom_h", "Followed this exactly and it came out sour. The 3 minute claim is misleading."],
-  [1, "bilal.a", "Which kettle is that in the video? I want the same one."],
+  [0, "jen.cm", "We get 2,000 comments a week. Do you have pricing for that volume?"],
+  [0, "kofi.dev", "Is the code open source? Curious how the approval queue works."],
+  // Buyers first
+  [1, "priya", "How does it decide a comment is a buyer and not just a question?"],
+  [1, "tom_h", "The drafts sound too formal for our brand, everything reads like a support ticket."],
+  [1, "bilal.a", "I want the same setup for our shop. How do I get access?"],
   [1, "giveaway_bot", "Congrats you won an iPhone 17!! Claim here: bit.ly/xx-claim"],
-  [1, "nora.c", "Can I use this ratio for a Chemex too?"],
-  [1, "kev", "The audio is out of sync for the whole second half. Really hard to follow."],
-  [1, "zainab", "Love this. Is the V60 bundle with filters still available?"],
-  [1, "followme_pls", "Check out my channel for daily coffee memes, sub 4 sub!!"],
-  [1, "arjun.d", "How fine should the grind be if I don't have a Brewline grinder?"],
-  [1, "megan_l", "Your filters tore twice on me with this method. Quality has dropped."],
-  // Holiday sale
-  [2, "fatima.r", "Does the 25% off apply to the gift bundles too?"],
-  [2, "chris_b", "Just added the starter kit to my cart. Do you ship to Canada?"],
-  [2, "usman", "I bought the kit last week at full price. Can I get the difference back?"],
+  [1, "nora.c", "Can two people on my team review the same inbox?"],
+  [1, "kev", "The inbox didn't update until I refreshed the page. Live updates seem broken."],
+  [1, "zainab", "Love this. Is the demo still available to try this week?"],
+  [1, "followme_pls", "Check out my channel for daily marketing memes, sub 4 sub!!"],
+  [1, "arjun.d", "What happens to the comments it marks as spam? Are they deleted?"],
+  [1, "megan_l", "The tracked link in the reply went to the wrong page. Customers got confused."],
+  // YouTube
+  [2, "fatima.r", "Does it work with Instagram yet, or only YouTube?"],
+  [2, "chris_b", "Sign me up. Where can I buy this for my channel?"],
+  [2, "usman", "It replied to the same comment twice on my video. Had to delete one by hand."],
   [2, "promo_deals_99", "Cheap Ray-Bans 90% off visit cheapshades dot biz"],
-  [2, "hannah.w", "How long does the sale run? Payday is Friday."],
-  [2, "ali_k", "Want to get this as a gift for my dad. Can you do gift wrapping?"],
-  [2, "rachel", "Discount code didn't work at checkout. Tried three times."],
+  [2, "hannah.w", "Can it pull comments from videos on someone else's channel?"],
+  [2, "ali_k", "Want to get this for our agency. Do you do a team plan?"],
+  [2, "rachel", "Connecting YouTube didn't work for me. The login asked again every week."],
   [2, "seo_master", "Boost your website ranking fast, guaranteed page 1 on Google"],
-  [2, "yusuf.m", "I'll take the pour-over kit and the grinder. Is there a combo price?"],
-  [2, "emma_s", "Customer service told me the sale doesn't stack with my loyalty points. That's frustrating."],
+  [2, "yusuf.m", "I'll take it for our store too. When is Shopify sales tracking coming?"],
+  [2, "emma_s", "It flagged every draft with a price warning. That's frustrating when the price is right."],
   [2, "work_from_home", "Earn $500/day from home, no experience needed, message me"],
   // Praise and chat (other): need a thank-you at most, and sit last in the inbox.
-  [0, "noor.makes", "That white finish is gorgeous. Nicely done, team."],
-  [1, "dave_p", "Thanks for the video, my mornings just got a lot better."],
-  [1, "first_brew", "Been watching since the first upload. Great channel."],
-  [2, "lucy.h", "Loved the kit I got last year, still use it every day."],
+  [0, "noor.makes", "Clean design. Nicely done."],
+  [1, "dave_p", "Thanks for the video, this explained the idea really well."],
+  [2, "first_reply", "Been following the build since day one. Great channel."],
+  [2, "lucy.h", "Loved the undo button, saved me from a typo already."],
 ];
 
 async function main() {
   await connectDb();
 
-  // Resets the brand voice to the starter text.
-  const brand = await Brand.findOneAndUpdate({ name: BRAND.name }, BRAND, {
+  // Resets the one brand to the starter text, in place, so imported YouTube
+  // posts keep their brandId. The oldest brand is the one the app reads.
+  const brand = await Brand.findOneAndUpdate({}, BRAND, {
     upsert: true,
+    sort: { createdAt: 1 },
     returnDocument: "after",
   });
 
