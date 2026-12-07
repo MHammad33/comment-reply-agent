@@ -18,7 +18,7 @@ export type SandboxComment = {
 
 export type SandboxThread = { post: SandboxPostTab; comments: SandboxComment[] };
 
-// The grinder post first (the seed's first post), then the others.
+// The seed's first post first, then the others.
 export async function listSandboxPosts(): Promise<SandboxPostTab[]> {
   await connectDb();
   const posts = await Post.find({ platform: "fake" }, { title: 1 }).sort({ externalId: 1 }).lean();

@@ -2,7 +2,7 @@ import { NextResponse, connection } from "next/server";
 import { listSandboxPosts } from "@/lib/sandbox";
 import { errInfo, logger } from "@/lib/log";
 
-// /sandbox opens the first sandbox post (the grinder launch).
+// /sandbox opens the first sandbox post (the first seeded post).
 export async function GET(req: Request) {
   // Per request, never at build time (and outside the try, so Next.js can bail out).
   await connection();

@@ -11,7 +11,7 @@ Every design is checked against this page. If a feature does not serve the loop 
 - **Daily user:** their community manager, who works through the inbox.
 - **Later:** agencies that run several brands.
 
-Demo brand: **Brewline**, a made-up coffee gear shop.
+Demo brand: **Comment Reply Agent** itself. The agent answers comments about the agent, on the sandbox post and on the walkthrough video on YouTube.
 
 ## The problem
 Comment sections are full of buyers ("where can I get this?", "do you ship to Canada?"). Nobody answers them fast, so sales are lost. Complaints sit unanswered in public. The people who do answer spend hours typing the same replies.
@@ -39,7 +39,7 @@ Comment sections are full of buyers ("where can I get this?", "do you ship to Ca
 | **Settings** | Brand voice, sign-off, facts, AI provider and key. | Voice and key done. Facts to build. |
 
 ## The demo
-- **Sandbox Brewline post** (inside the app, clearly labeled as a sandbox): anyone comments as a customer, approves the draft in the inbox, sees the reply appear under their comment, clicks the link, and watches the report change. No sign-up and no outside service.
+- **Sandbox post** (inside the app, clearly labeled as a sandbox): anyone comments as a customer, approves the draft in the inbox, sees the reply appear under their comment, clicks the link, and watches the report change. No sign-up and no outside service.
 - **YouTube** (the owner's own channel and video): real comments are imported and real replies are posted back. Shown in the walkthrough video.
 
 ## Not in v1, and how it would be built

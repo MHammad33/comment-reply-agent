@@ -2,7 +2,7 @@ import { LINK_PLACEHOLDER } from "./schema";
 import { withoutSignOff } from "./signOff";
 
 // A draft that says nothing: once the link and the sign-off are taken out,
-// fewer than 2 words are left ("{{link}} - Brewline team"), or none at all.
+// fewer than 2 words are left ("{{link}} - the team"), or none at all.
 // A short reply with no link ("Thanks!") is fine. Approving it
 // would post a bare link, so the card asks for an edit or a new draft.
 // Worked out when the inbox loads, so drafts made before this check get it too.

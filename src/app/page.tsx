@@ -21,6 +21,7 @@ import { CARD } from "./ui/Card";
 import { errInfo, logger } from "@/lib/log";
 import { isOwnerRequest } from "@/lib/http";
 import { needsOwner } from "@/lib/owner";
+import { getBrandName } from "@/lib/brand";
 
 export default function Home() {
   return (
@@ -29,7 +30,7 @@ export default function Home() {
     <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
       <h1 className="text-[28px] font-bold sm:text-[34px] leading-tight tracking-tight">Inbox</h1>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-[15px] text-muted">Review AI drafted replies for Brewline</p>
+        <p className="text-[15px] text-muted">Review AI drafted replies before they go out</p>
         <a href="/sandbox" target="_blank" className="text-[15px] font-medium text-accent-text hover:underline">
           Comment as a customer on the sandbox post ↗
         </a>
@@ -48,9 +49,10 @@ async function CommentList() {
 
   let comments: CommentListItem[];
   let owner: boolean;
+  let brandName: string;
   const now = new Date();
   try {
-    [comments, owner] = await Promise.all([listComments(now), isOwnerRequest()]);
+    [comments, owner, brandName] = await Promise.all([listComments(now), isOwnerRequest(), getBrandName()]);
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
@@ -95,7 +97,7 @@ async function CommentList() {
         </div>
       )}
       {sections.map((s) => (
-        <Section key={s.id} section={s} linkBase={linkBase} owner={owner} />
+        <Section key={s.id} section={s} linkBase={linkBase} owner={owner} brandName={brandName} />
       ))}
     </>
   );
@@ -106,7 +108,17 @@ const OPEN_WORK = new Set(["buyers", "complaints", "questions", "other", "drafti
 
 // owner: signed in as the channel owner. Visitors can read YouTube comments
 // and drafts but not decide them (src/lib/owner.ts).
-function Section({ section, linkBase, owner }: { section: InboxSection<CommentListItem>; linkBase: string; owner: boolean }) {
+function Section({
+  section,
+  linkBase,
+  owner,
+  brandName,
+}: {
+  section: InboxSection<CommentListItem>;
+  linkBase: string;
+  owner: boolean;
+  brandName: string;
+}) {
   const showPost = postTitleChanges(section.items.map((c) => c.postTitle));
   const showLabel = showsLabelBadge(section.id);
 
@@ -118,6 +130,7 @@ function Section({ section, linkBase, owner }: { section: InboxSection<CommentLi
       showLabel={showLabel}
       showPost={showPost[i]}
       ownerOnly={!owner && needsOwner(c.platform)}
+      brandName={brandName}
     />
   );
   // Collapsed sections open in full; open ones show the first few, the rest behind "Show N more".

@@ -13,7 +13,7 @@ export default function ReportPage() {
     <AppHeader current="/report" />
     <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
       <h1 className="text-[28px] font-bold sm:text-[34px] leading-tight tracking-tight">Report</h1>
-      <p className="mt-1 text-[15px] text-muted">What the replies did for Brewline in the last 7 days. Reload to update.</p>
+      <p className="mt-1 text-[15px] text-muted">What the replies did in the last 7 days. Reload to update.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading the report...</p>}>
         <Stats />
       </Suspense>

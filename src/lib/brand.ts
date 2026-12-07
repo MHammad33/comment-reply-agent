@@ -49,6 +49,15 @@ export async function getBrand(): Promise<BrandSettings> {
   };
 }
 
+// The brand's display name for page text. Never throws, so a page can still render.
+export async function getBrandName(): Promise<string> {
+  try {
+    return (await getBrand()).name;
+  } catch {
+    return "the brand";
+  }
+}
+
 export async function updateBrand(input: z.infer<typeof brandUpdateSchema>): Promise<BrandSettings> {
   const current = await getBrand();
   await Brand.updateOne({ _id: current.id }, input);

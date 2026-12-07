@@ -34,12 +34,14 @@ export function ReviewItem({
   showLabel = true,
   showPost = true,
   ownerOnly = false,
+  brandName,
 }: {
   comment: CommentListItem;
   linkBase: string;
   showLabel?: boolean;
   showPost?: boolean;
   ownerOnly?: boolean;
+  brandName: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -110,7 +112,7 @@ export function ReviewItem({
                 {/* Says whose words these are, so the reply never reads as a second comment. */}
                 <div className="mb-1 flex items-center gap-1.5 text-[13px] text-muted">
                   <span aria-hidden>↳</span>
-                  <span className="font-semibold">Reply from Brewline</span>
+                  <span className="font-semibold">Reply from {brandName}</span>
                   <span>· {decided ? (reply.status === "edited" ? "edited by you" : "approved") : editing ? "editing" : "draft"}</span>
                 </div>
                 {editing ? (
