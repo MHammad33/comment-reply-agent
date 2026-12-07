@@ -1,4 +1,4 @@
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { claimedCommentId, handle, isOwnerRequest } from "@/lib/http";
 import { demoVideo } from "@/lib/demoVideo";
 import { draftPending } from "@/lib/drafting/queue";
@@ -15,6 +15,8 @@ import { youTubeStatus } from "@/lib/youtube/connection";
 //   the visitor says which one is theirs;
 // - lastCheckAt: when the channel was last checked, so the wait shows progress.
 export async function GET(req: Request) {
+  // Per request, never at build time (outside handle(), so Next.js can bail out).
+  await connection();
   return handle(async () => {
     const params = new URL(req.url).searchParams;
     const now = new Date();
