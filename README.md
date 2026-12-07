@@ -8,20 +8,30 @@ Comment sections are full of buyers asking "where can I get this?" and "do you s
 
 The demo brand is the product itself: Comment Reply Agent answers comments about Comment Reply Agent. Its brand facts describe what is built and what is not, so a reply never promises a feature that doesn't exist.
 
-## Try it in a minute
+## Try it in 2 minutes
 
-1. Open the [sandbox post](https://comment-reply-agent.vercel.app/sandbox) and leave a comment as a customer. Ask how to try it.
-2. Open the **Inbox**. Your comment is there, labeled as a buyer, with a draft reply.
-3. Approve the draft. The reply shows up under your comment, with a tracked link.
+Open the [live app](https://comment-reply-agent.vercel.app). The inbox shows the same steps to visitors. No sign-up.
+
+**See it on real YouTube**
+
+1. Comment on [the product video](https://www.youtube.com/watch?v=UNn1Pd66dYU) from any Google account.
+2. Open the **YouTube** tab in the inbox. In about a minute your comment is there, labeled, with a reply drafted.
+3. Only the channel owner can approve, since approving posts as the real channel. Visitors can read the draft.
+
+**Run the whole loop yourself**
+
+1. Open the [sandbox post](https://comment-reply-agent.vercel.app/sandbox) and leave a comment as a customer. Ask where to buy, or complain.
+2. Open the **Sandbox** tab in the inbox. Your comment is there, labeled, with a draft reply.
+3. Approve the draft, or edit it first. The reply shows up under your comment, with a tracked link.
 4. Click the link, then open **Report**. The click is counted.
 
-No sign-up. The sandbox is inside the app and labeled as one. Real YouTube comments go through the same loop: the owner clicks **Connect YouTube** in Settings, and comments from every video on the channel come into the inbox. Visitors can read them; only the owner can approve, since approving posts as the real channel.
+The sandbox is inside the app and labeled as one. Real YouTube comments go through the same loop: the owner clicks **Connect YouTube** in Settings, and comments from every video on the channel come into the inbox.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    YT[YouTube video] -->|import every 5 min| DB[(MongoDB Atlas)]
+    YT[YouTube video] -->|checked every minute| DB[(MongoDB Atlas)]
     SB[Sandbox post] -->|new comment| DB
     DB --> Q[Drafting queue]
     Q -->|one structured call| LLM[LLM: Groq / Gemini / OpenAI]

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
 import { listComments, type CommentListItem } from "@/lib/comments";
 import { appBaseUrl } from "@/lib/links";
 import {
@@ -25,6 +26,9 @@ import { getBrandName } from "@/lib/brand";
 import { SOURCE_PLATFORM, pickSource, type Source } from "@/lib/source";
 import { youTubeStatus } from "@/lib/youtube/connection";
 import { SourceTabs } from "./ui/SourceTabs";
+import { VisitorGuide } from "./ui/VisitorGuide";
+import { GUIDE_COOKIE, GUIDE_HIDDEN, type DemoVideo } from "@/lib/guide";
+import { demoVideo } from "@/lib/demoVideo";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
@@ -55,16 +59,22 @@ async function CommentList({ searchParams }: { searchParams: PageProps<"/">["sea
   let brandName: string;
   let source: Source;
   let youtubeConnected: boolean;
+  let video: DemoVideo | null;
+  let guideOpen: boolean;
   const now = new Date();
   try {
     const [params, youtube] = await Promise.all([searchParams, youTubeStatus()]);
     youtubeConnected = youtube.connected !== null;
     source = pickSource(params.source, youtubeConnected);
-    [comments, owner, brandName] = await Promise.all([
+    let jar;
+    [comments, owner, brandName, video, jar] = await Promise.all([
       listComments(now, { platform: SOURCE_PLATFORM[source] }),
       isOwnerRequest(),
       getBrandName(),
+      demoVideo(youtube.connected?.channelId ?? null),
+      cookies(),
     ]);
+    guideOpen = jar.get(GUIDE_COOKIE)?.value !== GUIDE_HIDDEN;
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
@@ -74,7 +84,15 @@ async function CommentList({ searchParams }: { searchParams: PageProps<"/">["sea
     );
   }
 
-  const tabs = <SourceTabs current={source} path="/" />;
+  // The owner knows the product; visitors get the "Try it" guide first.
+  const tabs = (
+    <>
+      {!owner && <VisitorGuide open={guideOpen} video={video} />}
+      <div>
+        <SourceTabs current={source} path="/" />
+      </div>
+    </>
+  );
   if (comments.length === 0) {
     return (
       <>
@@ -86,7 +104,7 @@ async function CommentList({ searchParams }: { searchParams: PageProps<"/">["sea
           <p className="mt-1 text-[15px] text-muted">
             {source === "youtube"
               ? youtubeConnected
-                ? "New comments on the channel's videos show up here within 5 minutes, with a reply already drafted."
+                ? "New comments on the channel's videos show up here within about a minute, with a reply already drafted."
                 : "The channel owner connects it in Settings. Meanwhile, try the full loop on the sandbox post."
               : "Comment on the sandbox post as a customer and it shows up here with a drafted reply."}
           </p>
