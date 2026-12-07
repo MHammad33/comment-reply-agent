@@ -160,7 +160,7 @@ describe("posting failures", () => {
     await approveReply(replyId);
 
     expect(await postPending()).toMatchObject({ notPostable: 1 });
-    expect(await replyPost(replyId)).toMatchObject({ state: "not_postable", error: "YouTube isn't connected. Run npm run youtube:connect." });
+    expect(await replyPost(replyId)).toMatchObject({ state: "not_postable", error: "YouTube isn't connected. Connect it in Settings, then Try again." });
   });
 
   it("Retry posting is refused unless the reply failed", async () => {
@@ -189,8 +189,13 @@ describe("posting to YouTube (stubbed Google)", () => {
     return replyId;
   }
 
+  // GET is the check before posting (the comment, unchanged); POST is the insert.
   const google = () =>
-    vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ id: "UgzABC.r1" }), { status: 200 }));
+    vi.fn<typeof fetch>(async (_url, init) =>
+      init?.method === "POST"
+        ? new Response(JSON.stringify({ id: "UgzABC.r1" }), { status: 200 })
+        : new Response(JSON.stringify({ items: [{ id: "UgzABC", snippet: { textOriginal: "Where can I buy this?" } }] }), { status: 200 }),
+    );
 
   it("posts on the connected channel's own video, and links to the reply", async () => {
     const replyId = await youtubeReply("UC_owner");
@@ -198,8 +203,8 @@ describe("posting to YouTube (stubbed Google)", () => {
     const youtube = createYouTubeAdapter(CONN, fetchImpl, { get: async () => "tok" });
 
     expect(await postPending({ adapters: { youtube } })).toMatchObject({ posted: 1 });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]!.body)).snippet.parentId).toBe("UgzABC");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetchImpl.mock.calls[1][1]!.body)).snippet.parentId).toBe("UgzABC");
     expect(await replyPost(replyId)).toMatchObject({
       state: "posted",
       platformReplyId: "UgzABC.r1",
@@ -226,7 +231,7 @@ describe("posting to YouTube (stubbed Google)", () => {
     await postPending({ adapters: { youtube } });
     expect(await replyPost(replyId)).toMatchObject({
       state: "failed",
-      error: "YouTube login expired. Run npm run youtube:connect, then Retry posting.",
+      error: "YouTube login expired. Reconnect it in Settings, then Retry posting.",
     });
   });
 });

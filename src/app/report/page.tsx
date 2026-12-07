@@ -6,8 +6,11 @@ import { formatDuration, getReport, type Report } from "@/lib/report";
 import { AppHeader } from "../ui/AppHeader";
 import { CARD } from "../ui/Card";
 import { errInfo, logger } from "@/lib/log";
+import { SOURCE_NAME, SOURCE_PLATFORM, pickSource } from "@/lib/source";
+import { youTubeStatus } from "@/lib/youtube/connection";
+import { SourceTabs } from "../ui/SourceTabs";
 
-export default function ReportPage() {
+export default function ReportPage({ searchParams }: PageProps<"/report">) {
   return (
     <>
     <AppHeader current="/report" />
@@ -15,20 +18,24 @@ export default function ReportPage() {
       <h1 className="text-[28px] font-bold sm:text-[34px] leading-tight tracking-tight">Report</h1>
       <p className="mt-1 text-[15px] text-muted">What the replies did in the last 7 days. Reload to update.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading the report...</p>}>
-        <Stats />
+        <Stats searchParams={searchParams} />
       </Suspense>
     </main>
     </>
   );
 }
 
-async function Stats() {
+async function Stats({ searchParams }: { searchParams: PageProps<"/report">["searchParams"] }) {
   await connection();
 
   let stats: ClickStats;
   let report: Report;
+  let source: ReturnType<typeof pickSource>;
   try {
-    [stats, report] = await Promise.all([getClickStats(), getReport()]);
+    const [params, youtube] = await Promise.all([searchParams, youTubeStatus()]);
+    source = pickSource(params.source, youtube.connected !== null);
+    const platform = SOURCE_PLATFORM[source];
+    [stats, report] = await Promise.all([getClickStats({ platform }), getReport(new Date(), { platform })]);
   } catch (err) {
     logger.error({ event: "page.error", page: "/report", err: errInfo(err) }, "Failed to load the report");
     return (
@@ -40,8 +47,11 @@ async function Stats() {
   const none = "–";
 
   return (
-    <div className="mt-8 space-y-10 text-[15px]">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="report-tiles">
+    <>
+    <SourceTabs current={source} path="/report" />
+    <p className="mt-3 text-[13px] text-muted">Numbers for {SOURCE_NAME[source]} only.</p>
+    <div className="mt-6 space-y-10 text-[15px]">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="report-tiles" data-tour="report">
         <Tile label="Replies sent" value={report.repliesSent} hint={report.repliesSent ? null : "Approve a reply to see this"} />
         <Tile
           label="Median time to reply"
@@ -97,6 +107,7 @@ async function Stats() {
         />
       </section>
     </div>
+    </>
   );
 }
 

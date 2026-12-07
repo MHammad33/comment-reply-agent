@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { AppError, badRequest } from "@/lib/errors";
 import { errInfo, logger } from "@/lib/log";
 import { OWNER_COOKIE, assertCanDecide, isOwnerToken } from "@/lib/owner";
+import { TOUR_CLAIM_COOKIE, claimAllowsApprove, openClaim } from "@/lib/tourClaim";
 import {
   VISITOR_COOKIE,
   openVisitorSettings,
@@ -57,4 +58,18 @@ export async function isOwnerRequest(): Promise<boolean> {
 // Every route that decides or posts a reply calls this first.
 export async function assertRequestCanDecide(replyId: string): Promise<void> {
   await assertCanDecide(replyId, await isOwnerRequest());
+}
+
+// The YouTube comment this visitor claimed on the tour, if the claim is valid.
+export async function claimedCommentId(): Promise<string | null> {
+  return openClaim((await cookies()).get(TOUR_CLAIM_COOKIE)?.value, new Date());
+}
+
+// Approve and Reject: the owner, or a visitor deciding the draft on the
+// comment they claimed on the tour (src/lib/tourClaim.ts). Edit, Undo and
+// Retry stay with assertRequestCanDecide (owner only on YouTube).
+export async function assertRequestCanDecideDraft(replyId: string): Promise<void> {
+  const owner = await isOwnerRequest();
+  if (!owner && (await claimAllowsApprove(replyId, await claimedCommentId()))) return;
+  await assertCanDecide(replyId, owner);
 }

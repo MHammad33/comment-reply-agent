@@ -8,20 +8,32 @@ Comment sections are full of buyers asking "where can I get this?" and "do you s
 
 The demo brand is the product itself: Comment Reply Agent answers comments about Comment Reply Agent. Its brand facts describe what is built and what is not, so a reply never promises a feature that doesn't exist.
 
-## Try it in a minute
+## Try it in 2 minutes
 
-1. Open the [sandbox post](https://comment-reply-agent.vercel.app/sandbox) and leave a comment as a customer. Ask how to try it.
-2. Open the **Inbox**. Your comment is there, labeled as a buyer, with a draft reply.
-3. Approve the draft. The reply shows up under your comment, with a tracked link.
+Open the [live app](https://comment-reply-agent.vercel.app). A 2-minute walkthrough starts on your first visit and points at each step in the app. No sign-up.
+
+**See it on real YouTube**
+
+1. Comment on [the product video](https://www.youtube.com/watch?v=UNn1Pd66dYU) from any Google account.
+2. Open the **YouTube** tab in the inbox. In about a minute your comment is there, labeled, with a reply drafted. The walkthrough asks which new comment is yours.
+3. Approve the draft. The reply posts on YouTube under your comment.
+
+Approving posts as the real channel, so a visitor can approve only the comment they picked as theirs on the walkthrough, only within 30 minutes of it arriving, and only the AI's draft as written: no editing. Everything else on YouTube is the owner's.
+
+**Run the whole loop yourself**
+
+1. Open the [sandbox post](https://comment-reply-agent.vercel.app/sandbox) and leave a comment as a customer. Ask where to buy, or complain.
+2. Open the **Sandbox** tab in the inbox. Your comment is there, labeled, with a draft reply.
+3. Approve the draft, or edit it first. The reply shows up under your comment, with a tracked link.
 4. Click the link, then open **Report**. The click is counted.
 
-No sign-up. The sandbox is inside the app and labeled as one. Real YouTube comments go through the same loop on the owner's own channel.
+The sandbox is inside the app and labeled as one. Real YouTube comments go through the same loop: the owner clicks **Connect YouTube** in Settings, and comments from every video on the channel come into the inbox.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    YT[YouTube video] -->|import every 5 min| DB[(MongoDB Atlas)]
+    YT[YouTube video] -->|checked every minute| DB[(MongoDB Atlas)]
     SB[Sandbox post] -->|new comment| DB
     DB --> Q[Drafting queue]
     Q -->|one structured call| LLM[LLM: Groq / Gemini / OpenAI]
@@ -101,8 +113,8 @@ Other scripts:
 | `npm run draft` | Drafts every comment that is waiting. |
 | `npm run simulate` | Adds new fake comments, to watch the live feed. |
 | `npm run worker` | Runs the background job (import, post, draft) every 60 s. |
-| `npm run import:youtube` | Imports comments from a YouTube video. |
-| `npm run youtube:connect` | One-time owner login so the app can post replies on YouTube. |
+| `npm run import:youtube` | Imports comments from one YouTube video. |
+| `npm run youtube:connect` | Older owner login through env vars. Connect YouTube in Settings replaces it. |
 | `npm test` | Unit and integration tests. Integration tests use a database whose name ends in `-test`. |
 
 ## Not in v1

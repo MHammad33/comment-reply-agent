@@ -3,6 +3,9 @@ import { connection } from "next/server";
 import { getBrand } from "@/lib/brand";
 import { isOwnerRequest, readVisitorSettings } from "@/lib/http";
 import { ownerSignInEnabled } from "@/lib/owner";
+import { youTubeStatus } from "@/lib/youtube/connection";
+import { CONNECT_RESULTS, type ConnectResult } from "@/lib/youtube/flow";
+import { YouTubeCard } from "./YouTubeCard";
 import { describeVisitorSettings, resolveLlmConfig } from "@/lib/ai/config";
 import { PROVIDERS } from "@/lib/ai/providers";
 import { dailyCap, serverKeyCallsToday } from "@/lib/ai/usageCap";
@@ -10,29 +13,34 @@ import { BrandForm, LlmForm, OwnerForm } from "./forms";
 import { AppHeader } from "../ui/AppHeader";
 import { CARD } from "../ui/Card";
 
-export default function SettingsPage() {
+export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
     <>
     <AppHeader current="/settings" />
     <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
       <h1 className="text-[28px] font-bold sm:text-[34px] leading-tight tracking-tight">Settings</h1>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading settings...</p>}>
-        <SettingsContent />
+        <SettingsContent searchParams={searchParams} />
       </Suspense>
     </main>
     </>
   );
 }
 
-async function SettingsContent() {
+async function SettingsContent({ searchParams }: { searchParams: PageProps<"/settings">["searchParams"] }) {
   await connection();
 
-  const [brand, visitor, callsToday, owner] = await Promise.all([
+  const [brand, visitor, callsToday, owner, youtube, params] = await Promise.all([
     getBrand(),
     readVisitorSettings(),
     serverKeyCallsToday(),
     isOwnerRequest(),
+    youTubeStatus(),
+    searchParams,
   ]);
+  // The outcome of Connect YouTube, from the callback's redirect.
+  const result = typeof params.youtube === "string" && params.youtube in CONNECT_RESULTS ? (params.youtube as ConnectResult) : null;
+  const notice = result ? { ok: result === "connected" || result === "disconnected", text: CONNECT_RESULTS[result] } : null;
 
   // What would be used right now. Only safe fields go to the browser.
   let active: { provider: string; model: string; keySource: string } | null = null;
@@ -52,6 +60,15 @@ async function SettingsContent() {
 
   return (
     <div className="mt-8 space-y-8">
+      <section className={`${CARD} scroll-mt-20 p-5 sm:p-6`} id="youtube">
+        <h2 className="text-xl font-semibold tracking-tight">YouTube</h2>
+        <p className="mt-1 text-[15px] text-muted">
+          Connect the brand&apos;s channel to bring in comments from every video and post approved replies back. The login
+          is stored encrypted on the server and never shown.
+        </p>
+        <YouTubeCard status={youtube} owner={owner} notice={notice} />
+      </section>
+
       <section className={`${CARD} p-5 sm:p-6`}>
         <h2 className="text-xl font-semibold tracking-tight">AI provider</h2>
         <p className="mt-1 text-[15px] text-muted">

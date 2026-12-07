@@ -17,7 +17,9 @@ export type PostingErrorKind =
   // Nothing reached the platform (e.g. no access token): safe to retry soon.
   | "not_sent"
   // The platform refused this reply for another reason (it did not post).
-  | "rejected";
+  | "rejected"
+  // The author edited the comment after the reply was approved (not posted).
+  | "edited";
 
 export class PostingError extends Error {
   constructor(
@@ -28,6 +30,15 @@ export class PostingError extends Error {
   ) {
     super(message);
     this.name = "PostingError";
+  }
+}
+
+// The comment changed since the reply was approved. Carries the new text so
+// the queue can store it and draft again.
+export class CommentEditedError extends PostingError {
+  constructor(public readonly newText: string) {
+    super("edited", "The comment was edited after the reply was approved.");
+    this.name = "CommentEditedError";
   }
 }
 
@@ -55,13 +66,15 @@ export function failureOutcome(err: unknown, now: Date, platformName: string): F
       return { state: "pending", nextAt, error: `${platformName} asked us to slow down. Posting again shortly.` };
     }
     case "auth":
-      return { state: "failed", error: `${platformName} login expired. Run npm run youtube:connect, then Retry posting.` };
+      return { state: "failed", error: `${platformName} login expired. Reconnect it in Settings, then Retry posting.` };
     case "gone":
       return { state: "failed", error: `The comment is gone from ${platformName}.` };
     case "not_sent":
       return { state: "pending", nextAt: new Date(now.getTime() + NOT_SENT_WAIT_MS), error: `Could not reach ${platformName}. Trying again in a few minutes.` };
     case "rejected":
       return { state: "failed", error: `${platformName} refused the reply: ${err.message}` };
+    case "edited":
+      return { state: "failed", error: `The comment was edited on ${platformName}, so the reply was not posted.` };
   }
 }
 

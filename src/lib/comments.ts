@@ -65,18 +65,22 @@ export type CommentListItem = {
   updatedAt: string;
   // Approved, not posting yet: Undo works until then (UNDO_MS after approval).
   undoUntil: string | null;
+  // The author edited it on the platform after import; it was drafted again.
+  editedAt: string | null;
   reply: ReplyView | null;
 };
 
 // Newest first. Loads everything: fine for tens of comments.
 // At 10x, switch to cursor pagination on (postId, publishedAt).
-export async function listComments(now = new Date()): Promise<CommentListItem[]> {
+// platform: only comments from there (the Inbox tabs). Default: all.
+export async function listComments(now = new Date(), opts: { platform?: Platform } = {}): Promise<CommentListItem[]> {
   await connectDb();
   const providerName = serverProviderName();
   const paused = await serverPause(now);
 
   const [comments, posts, replies, brand] = await Promise.all([
-    Comment.find().sort({ publishedAt: -1 }).lean(),
+    // Comments deleted on the platform before anyone replied are left out.
+    Comment.find({ removedAt: null, ...(opts.platform ? { platform: opts.platform } : {}) }).sort({ publishedAt: -1 }).lean(),
     Post.find({}, { title: 1 }).lean(),
     Reply.find().lean(),
     Brand.findOne({}, { signOff: 1 }).sort({ createdAt: 1 }).lean(),
@@ -112,6 +116,7 @@ export async function listComments(now = new Date()): Promise<CommentListItem[]>
       publishedAt: c.publishedAt.toISOString(),
       createdAt: c.createdAt.toISOString(),
       updatedAt: c.updatedAt.toISOString(),
+      editedAt: c.editedAt ? c.editedAt.toISOString() : null,
       undoUntil:
         c.status === "approved" && r?.post?.state === "pending" && r.post.attempts === 0 && r.post.nextAt
           ? r.post.nextAt.toISOString()

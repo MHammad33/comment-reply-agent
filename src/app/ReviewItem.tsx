@@ -28,12 +28,16 @@ async function post(url: string, body?: unknown): Promise<string | null> {
 // and the post title when it is the same as the card above.
 // ownerOnly: a YouTube comment seen by a visitor. Read only: approving would
 // post as the owner's channel, so only the signed-in owner gets the buttons.
+// ownComment: the visitor's own YouTube comment, claimed on the tour
+// (src/lib/tourClaim.ts). Approve, Reject or Regenerate; never Edit, since
+// that would post the visitor's own words as the channel.
 export function ReviewItem({
   comment,
   linkBase,
   showLabel = true,
   showPost = true,
   ownerOnly = false,
+  ownComment = false,
   brandName,
 }: {
   comment: CommentListItem;
@@ -41,6 +45,7 @@ export function ReviewItem({
   showLabel?: boolean;
   showPost?: boolean;
   ownerOnly?: boolean;
+  ownComment?: boolean;
   brandName: string;
 }) {
   const router = useRouter();
@@ -84,7 +89,8 @@ export function ReviewItem({
 
   return (
     <li
-      className="px-4 py-5 outline-none sm:px-6 transition-colors focus:bg-accent/[0.06] focus:shadow-[inset_3px_0_0_0_var(--color-accent)]"
+      id={`c-${comment.id}`}
+      className="scroll-mt-24 px-4 py-5 outline-none sm:px-6 transition-colors focus:bg-accent/[0.06] focus:shadow-[inset_3px_0_0_0_var(--color-accent)]"
       tabIndex={-1}
       data-row
     >
@@ -100,6 +106,11 @@ export function ReviewItem({
             <span className="text-[13px] text-muted">· {comment.platform === "youtube" ? "YouTube" : "Sandbox"}</span>
             {showLabel && comment.label && <LabelBadge label={comment.label} />}
             {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
+            {comment.editedAt && (
+              <span title="The author changed this comment after it came in. The reply was drafted again for the new text.">
+                <Badge tone="amber">Edited on {comment.platform === "youtube" ? "YouTube" : "the post"}</Badge>
+              </span>
+            )}
           </div>
           {showPost && <div className="truncate text-[13px] text-muted">on {comment.postTitle}</div>}
           <p className="mt-1.5 whitespace-pre-line break-words text-[17px] leading-snug">{comment.text}</p>
@@ -107,7 +118,7 @@ export function ReviewItem({
           {drafting && <DraftingLine drafting={drafting} />}
 
           {reply && (
-            <div className={`mt-3 overflow-hidden rounded-xl text-[15px] leading-relaxed ${decided ? "bg-emerald-500/10" : "bg-fill"}`}>
+            <div data-tour="draft" className={`mt-3 overflow-hidden rounded-xl text-[15px] leading-relaxed ${decided ? "bg-emerald-500/10" : "bg-fill"}`}>
               <div className="px-4 py-3">
                 {/* Says whose words these are, so the reply never reads as a second comment. */}
                 <div className="mb-1 flex items-center gap-1.5 text-[13px] text-muted">
@@ -174,11 +185,11 @@ export function ReviewItem({
         <UndoLine
           until={comment.undoUntil}
           busy={busy}
-          onUndo={ownerOnly ? null : () => run(`/api/replies/${reply.id}/undo`)}
-          fallback={<PostingLine post={reply.post} busy={busy} onRetry={ownerOnly ? null : () => run(`/api/replies/${reply.id}/post`)} />}
+          onUndo={ownerOnly || ownComment ? null : () => run(`/api/replies/${reply.id}/undo`)}
+          fallback={<PostingLine post={reply.post} busy={busy} onRetry={ownerOnly || ownComment ? null : () => run(`/api/replies/${reply.id}/post`)} />}
         />
       ) : (
-        reply?.post && <PostingLine post={reply.post} busy={busy} onRetry={ownerOnly ? null : () => run(`/api/replies/${reply.id}/post`)} />
+        reply?.post && <PostingLine post={reply.post} busy={busy} onRetry={ownerOnly || ownComment ? null : () => run(`/api/replies/${reply.id}/post`)} />
       )}
 
       {undecided && ownerOnly && (
@@ -190,7 +201,23 @@ export function ReviewItem({
         </p>
       )}
 
-      {undecided && !ownerOnly && (
+      {undecided && ownComment && reply && (
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-tour="actions">
+          {reply.draftText && (
+            <Button variant="primary" className="w-full sm:w-auto" data-tour="approve" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
+              Approve
+            </Button>
+          )}
+          <Button variant="ghost" data-tour="reject" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/reject`)}>
+            Reject
+          </Button>
+          <Button variant="ghost" data-tour="regenerate" disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
+            Regenerate
+          </Button>
+        </div>
+      )}
+
+      {undecided && !ownerOnly && !ownComment && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!reply && drafting?.state === "needs_attention" && (
             <Button disabled={locked} onClick={() => run(`/api/comments/${comment.id}/draft`)}>
@@ -200,7 +227,7 @@ export function ReviewItem({
           {reply && !editing && (
             <>
               {reply.draftText && (
-                <Button variant={thin ? "ghost" : "primary"} className={thin ? "" : "w-full sm:w-auto"} data-key="a" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
+                <Button variant={thin ? "ghost" : "primary"} className={thin ? "" : "w-full sm:w-auto"} data-key="a" data-tour="approve" disabled={busy} onClick={() => run(`/api/replies/${reply.id}/approve`)}>
                   Approve
                 </Button>
               )}

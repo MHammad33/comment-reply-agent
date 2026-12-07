@@ -19,11 +19,16 @@ import { ReviewItem } from "./ReviewItem";
 import { AppHeader } from "./ui/AppHeader";
 import { CARD } from "./ui/Card";
 import { errInfo, logger } from "@/lib/log";
-import { isOwnerRequest } from "@/lib/http";
+import { claimedCommentId, isOwnerRequest } from "@/lib/http";
 import { needsOwner } from "@/lib/owner";
 import { getBrandName } from "@/lib/brand";
+import { SOURCE_PLATFORM, pickSource, type Source } from "@/lib/source";
+import { youTubeStatus } from "@/lib/youtube/connection";
+import { SourceTabs } from "./ui/SourceTabs";
+import { TourLink } from "./ui/Tour";
+import { CheckNow } from "./ui/CheckNow";
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <>
     <AppHeader current="/" />
@@ -36,23 +41,34 @@ export default function Home() {
         </a>
       </div>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading comments...</p>}>
-        <CommentList />
+        <CommentList searchParams={searchParams} />
       </Suspense>
     </main>
     </>
   );
 }
 
-async function CommentList() {
+async function CommentList({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   // Fresh data on every request: never prerender this at build time.
   await connection();
 
   let comments: CommentListItem[];
   let owner: boolean;
+  let claimed: string | null;
   let brandName: string;
+  let source: Source;
+  let youtubeConnected: boolean;
   const now = new Date();
   try {
-    [comments, owner, brandName] = await Promise.all([listComments(now), isOwnerRequest(), getBrandName()]);
+    const [params, youtube] = await Promise.all([searchParams, youTubeStatus()]);
+    youtubeConnected = youtube.connected !== null;
+    source = pickSource(params.source, youtubeConnected);
+    [comments, owner, brandName, claimed] = await Promise.all([
+      listComments(now, { platform: SOURCE_PLATFORM[source] }),
+      isOwnerRequest(),
+      getBrandName(),
+      claimedCommentId(),
+    ]);
   } catch (err) {
     logger.error({ event: "page.error", page: "/", err: errInfo(err) }, "Failed to load comments");
     return (
@@ -62,8 +78,34 @@ async function CommentList() {
     );
   }
 
+  // Visitors can replay the walkthrough (src/app/ui/Tour.tsx); the owner has no tour.
+  const tabs = (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <SourceTabs current={source} path="/" />
+      <div className="flex flex-wrap items-center gap-4">
+        {source === "youtube" && youtubeConnected && <CheckNow />}
+        {!owner && <TourLink />}
+      </div>
+    </div>
+  );
   if (comments.length === 0) {
-    return <p className="mt-6 text-sm text-muted">No comments yet. Run npm run seed.</p>;
+    return (
+      <>
+        {tabs}
+        <div className={`mt-6 ${CARD} px-6 py-12 text-center`} data-testid="no-comments">
+          <p className="text-xl font-semibold tracking-tight">
+            {source === "youtube" ? (youtubeConnected ? "No YouTube comments yet" : "YouTube isn't connected") : "No sandbox comments yet"}
+          </p>
+          <p className="mt-1 text-[15px] text-muted">
+            {source === "youtube"
+              ? youtubeConnected
+                ? "New comments on the channel's videos show up here within about a minute, with a reply already drafted."
+                : "The channel owner connects it in Settings. Meanwhile, try the full loop on the sandbox post."
+              : "Comment on the sandbox post as a customer and it shows up here with a drafted reply."}
+          </p>
+        </div>
+      </>
+    );
   }
 
   // Buyers first, then complaints, questions, other; longest waiting first.
@@ -73,6 +115,7 @@ async function CommentList() {
 
   return (
     <>
+      {tabs}
       <p
         className={`mt-6 rounded-2xl px-5 py-4 text-[15px] ${
           summary.buyers
@@ -97,7 +140,7 @@ async function CommentList() {
         </div>
       )}
       {sections.map((s) => (
-        <Section key={s.id} section={s} linkBase={linkBase} owner={owner} brandName={brandName} />
+        <Section key={s.id} section={s} linkBase={linkBase} owner={owner} claimed={claimed} brandName={brandName} />
       ))}
     </>
   );
@@ -112,11 +155,14 @@ function Section({
   section,
   linkBase,
   owner,
+  claimed,
   brandName,
 }: {
   section: InboxSection<CommentListItem>;
   linkBase: string;
   owner: boolean;
+  // The visitor's own YouTube comment from the tour: Approve, Reject, Regenerate.
+  claimed: string | null;
   brandName: string;
 }) {
   const showPost = postTitleChanges(section.items.map((c) => c.postTitle));
@@ -129,7 +175,8 @@ function Section({
       linkBase={linkBase}
       showLabel={showLabel}
       showPost={showPost[i]}
-      ownerOnly={!owner && needsOwner(c.platform)}
+      ownerOnly={!owner && needsOwner(c.platform) && c.id !== claimed}
+      ownComment={!owner && c.id === claimed}
       brandName={brandName}
     />
   );

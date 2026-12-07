@@ -25,7 +25,7 @@ describe("posting failure outcomes", () => {
   it("stops on an expired login and a deleted comment", () => {
     expect(failureOutcome(new PostingError("auth", "invalid_grant"), now, "YouTube")).toEqual({
       state: "failed",
-      error: "YouTube login expired. Run npm run youtube:connect, then Retry posting.",
+      error: "YouTube login expired. Reconnect it in Settings, then Retry posting.",
     });
     expect(failureOutcome(new PostingError("gone", "404"), now, "YouTube")).toEqual({
       state: "failed",

@@ -4,7 +4,8 @@ import { conflict, notFound } from "@/lib/errors";
 import { errInfo, logger } from "@/lib/log";
 import { Comment, Post, Reply } from "@/models";
 import { defaultAdapters, type Adapters, type PostTarget } from "./adapters";
-import { failureOutcome } from "./outcome";
+import { CommentEditedError, failureOutcome } from "./outcome";
+import { markCommentEdited } from "@/lib/youtube/changes";
 
 // Posting queue: approved replies go out to the platform here, never inside
 // the approve request. Runs from after() on approve and from the job.
@@ -36,7 +37,7 @@ export type PostRun = { posted: number; failed: number; notPostable: number; wai
 
 export async function postPending(opts: PostPendingOptions = {}): Promise<PostRun> {
   const now = opts.now ?? (() => new Date());
-  const adapters = opts.adapters ?? defaultAdapters();
+  const adapters = opts.adapters ?? (await defaultAdapters());
   const max = opts.maxReplies ?? 20;
   const run: PostRun = { posted: 0, failed: 0, notPostable: 0, waiting: 0 };
   await connectDb();
@@ -84,7 +85,7 @@ async function failAbandoned(now: Date): Promise<number> {
 
 async function postOne(reply: Claimed, adapters: Adapters, now: () => Date): Promise<keyof PostRun> {
   const replyId = String(reply._id);
-  const comment = await Comment.findById(reply.commentId, { platform: 1, externalId: 1, postId: 1 }).lean();
+  const comment = await Comment.findById(reply.commentId, { platform: 1, externalId: 1, postId: 1, text: 1 }).lean();
   const post = comment ? await Post.findById(comment.postId, { externalId: 1, channelId: 1 }).lean() : null;
   const adapter = comment ? adapters[comment.platform] : undefined;
   const target: PostTarget | null =
@@ -96,6 +97,7 @@ async function postOne(reply: Claimed, adapters: Adapters, now: () => Date): Pro
           postChannelId: post.channelId ?? null,
           commentId: String(comment._id),
           commentExternalId: comment.externalId,
+          commentText: comment.text,
           text: reply.finalText,
         }
       : null;
@@ -140,6 +142,13 @@ async function postOne(reply: Claimed, adapters: Adapters, now: () => Date): Pro
     return "posted";
   } catch (err) {
     const at = now();
+    // Edited since approval: store the new text and draft again. The reply
+    // was for the old words, so it goes; the card shows "Edited on YouTube".
+    if (err instanceof CommentEditedError) {
+      await markCommentEdited(comment._id, err.newText, at);
+      logger.info({ event: "post.comment_edited", replyId, platform: comment.platform }, "Comment edited before posting");
+      return "notPostable";
+    }
     const outcome = failureOutcome(err, at, adapter.name);
     await Reply.updateOne(
       { _id: reply._id, "post.state": "posting" },
@@ -159,7 +168,7 @@ async function postOne(reply: Claimed, adapters: Adapters, now: () => Date): Pro
 }
 
 function notPostableReason(platform: string): string {
-  return platform === "youtube" ? "YouTube isn't connected. Run npm run youtube:connect." : `Posting to ${platform} is not supported.`;
+  return platform === "youtube" ? "YouTube isn't connected. Connect it in Settings, then Try again." : `Posting to ${platform} is not supported.`;
 }
 
 // The live feed follows comments' updatedAt: bump it so open inboxes refresh.

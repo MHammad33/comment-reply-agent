@@ -1,5 +1,5 @@
 import { connectDb } from "@/lib/db";
-import { Click, Comment, Reply, type Label } from "@/models";
+import { Click, Comment, Post, Reply, type Label, type Platform } from "@/models";
 
 // The Report: what the product did for the brand in the last 7 days.
 // summarize() is pure, so the math is unit-tested without a database.
@@ -61,18 +61,22 @@ export function formatDuration(ms: number): string {
   return h % 24 ? `${d} d ${h % 24} h` : `${d} d`;
 }
 
-export async function getReport(now = new Date()): Promise<Report> {
+// platform: only replies and clicks from there (the Report tabs). Default: all.
+export async function getReport(now = new Date(), opts: { platform?: Platform } = {}): Promise<Report> {
   await connectDb();
   const since = new Date(now.getTime() - REPORT_WINDOW_MS);
+  const scope = opts.platform ? await platformScope(opts.platform) : null;
+  const byComment = scope ? { commentId: { $in: scope.commentIds } } : {};
+  const byPost = scope ? { postId: { $in: scope.postIds } } : {};
 
   const [posted, decided, clicks] = await Promise.all([
-    Reply.find({ "post.state": "posted", "post.at": { $gte: since, $lte: now } }, { commentId: 1, "post.at": 1 }).lean(),
+    Reply.find({ ...byComment, "post.state": "posted", "post.at": { $gte: since, $lte: now } }, { commentId: 1, "post.at": 1 }).lean(),
     Reply.aggregate<{ _id: string; n: number }>([
-      { $match: { status: { $in: ["approved", "edited"] } } },
+      { $match: { ...byComment, status: { $in: ["approved", "edited"] } } },
       { $match: { $expr: { $and: [{ $gte: [{ $ifNull: ["$decidedAt", "$updatedAt"] }, since] }, { $lte: [{ $ifNull: ["$decidedAt", "$updatedAt"] }, now] }] } } },
       { $group: { _id: "$status", n: { $sum: 1 } } },
     ]),
-    Click.countDocuments({ isBot: false, createdAt: { $gte: since, $lte: now } }),
+    Click.countDocuments({ ...byPost, isBot: false, createdAt: { $gte: since, $lte: now } }),
   ]);
 
   const comments = await Comment.find({ _id: { $in: posted.map((r) => r.commentId) } }, { label: 1, createdAt: 1 }).lean();
@@ -86,4 +90,14 @@ export async function getReport(now = new Date()): Promise<Report> {
   const count = (status: string) => decided.find((d) => d._id === status)?.n ?? 0;
 
   return summarize({ sent, approved: count("approved"), edited: count("edited"), clicks });
+}
+
+// The posts and comments of one platform, for filtering replies and clicks.
+// Fine for hundreds of documents; at scale, copy platform onto Reply and Click.
+export async function platformScope(platform: Platform) {
+  const [postIds, commentIds] = await Promise.all([
+    Post.find({ platform }).distinct("_id"),
+    Comment.find({ platform }).distinct("_id"),
+  ]);
+  return { postIds, commentIds };
 }

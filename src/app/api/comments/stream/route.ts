@@ -1,5 +1,7 @@
 import { LOOKBACK_MS, changesSince, startCursor } from "@/lib/feed";
 import { errInfo, logger } from "@/lib/log";
+import { draftPending } from "@/lib/drafting/queue";
+import { CHANNEL_IMPORT_EVERY_MS, syncConnectedChannel } from "@/lib/youtube/channelSync";
 
 // Server-Sent Events: tells open review pages which comments changed.
 // Polls MongoDB instead of using change streams, so it works on a single-node
@@ -9,6 +11,10 @@ const HEARTBEAT_MS = 15_000;
 // End before Cloud Run's 5 minute request timeout. The browser reconnects
 // on its own and resumes from Last-Event-ID.
 const MAX_LIFETIME_MS = 4 * 60_000;
+// While an inbox is open, it also checks the connected YouTube channel for new
+// comments, so they arrive without a button or a running job. The claim in
+// syncConnectedChannel keeps it to one import per minute across all tabs.
+const YOUTUBE_CHECK_MS = 15_000;
 
 export async function GET(req: Request) {
   let cursor = startCursor(req.headers.get("last-event-id"));
@@ -32,6 +38,7 @@ export async function GET(req: Request) {
 
       const startedAt = Date.now();
       let lastWrite = Date.now();
+      let lastYouTubeCheck = 0;
       try {
         while (!signal.aborted && Date.now() - startedAt < MAX_LIFETIME_MS) {
           const changes = await changesSince(new Date(cursor.getTime() - LOOKBACK_MS));
@@ -53,6 +60,19 @@ export async function GET(req: Request) {
           if (Date.now() - lastWrite >= HEARTBEAT_MS) {
             send(": ping\n\n");
             lastWrite = Date.now();
+          }
+          if (Date.now() - lastYouTubeCheck >= YOUTUBE_CHECK_MS) {
+            lastYouTubeCheck = Date.now();
+            // Not awaited: an import must never hold up the feed. New comments
+            // land in Mongo and the next poll sends them to the page.
+            syncConnectedChannel({ now: new Date(), everyMs: CHANNEL_IMPORT_EVERY_MS })
+              .then((s) => {
+                if (s.ran && s.inserted + s.edited > 0) {
+                  // Draft them now rather than waiting for the job.
+                  return draftPending({ maxComments: 20, maxMs: 50_000 });
+                }
+              })
+              .catch((err) => logger.warn({ event: "youtube.live_check_failed", err: errInfo(err) }, "Live YouTube check failed"));
           }
           await sleep(POLL_MS);
         }

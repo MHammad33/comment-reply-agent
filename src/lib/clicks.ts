@@ -1,6 +1,7 @@
 import { connectDb } from "@/lib/db";
 import { isHttpUrl } from "@/lib/brand";
-import { Click, Comment, Link, Post, type Label } from "@/models";
+import { Click, Comment, Link, Post, type Label, type Platform } from "@/models";
+import { platformScope } from "@/lib/report";
 import { errInfo, logger } from "@/lib/log";
 
 // Link preview fetchers, crawlers and scripts. They open a link when someone
@@ -86,8 +87,10 @@ export type ClickStats = {
 };
 
 // Dashboard numbers. Clicks carry postId and label, so grouping needs no joins.
-export async function getClickStats(): Promise<ClickStats> {
+// platform: only clicks on that platform's posts (the Report tabs). Default: all.
+export async function getClickStats(opts: { platform?: Platform } = {}): Promise<ClickStats> {
   await connectDb();
+  const byPost = opts.platform ? { postId: { $in: (await platformScope(opts.platform)).postIds } } : {};
 
   const [facets, botClicks, linksCreated, links] = await Promise.all([
     Click.aggregate<{
@@ -95,7 +98,7 @@ export async function getClickStats(): Promise<ClickStats> {
       byLabel: { _id: Label; clicks: number }[];
       byPost: { _id: unknown; clicks: number }[];
     }>([
-      { $match: { isBot: false } },
+      { $match: { ...byPost, isBot: false } },
       {
         $facet: {
           total: [{ $count: "n" }],
@@ -104,9 +107,9 @@ export async function getClickStats(): Promise<ClickStats> {
         },
       },
     ]),
-    Click.countDocuments({ isBot: true }),
-    Link.countDocuments(),
-    Link.find({}, { slug: 1, label: 1, commentId: 1, createdAt: 1 }).sort({ createdAt: -1 }).limit(20).lean(),
+    Click.countDocuments({ ...byPost, isBot: true }),
+    Link.countDocuments(byPost),
+    Link.find(byPost, { slug: 1, label: 1, commentId: 1, createdAt: 1 }).sort({ createdAt: -1 }).limit(20).lean(),
   ]);
   const f = facets[0];
 
