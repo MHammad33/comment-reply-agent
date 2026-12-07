@@ -100,6 +100,11 @@ export function ReviewItem({
             <span className="text-[13px] text-muted">· {comment.platform === "youtube" ? "YouTube" : "Sandbox"}</span>
             {showLabel && comment.label && <LabelBadge label={comment.label} />}
             {chip && <Badge tone={chip.tone}>{chip.text}</Badge>}
+            {comment.editedAt && (
+              <span title="The author changed this comment after it came in. The reply was drafted again for the new text.">
+                <Badge tone="amber">Edited on {comment.platform === "youtube" ? "YouTube" : "the post"}</Badge>
+              </span>
+            )}
           </div>
           {showPost && <div className="truncate text-[13px] text-muted">on {comment.postTitle}</div>}
           <p className="mt-1.5 whitespace-pre-line break-words text-[17px] leading-snug">{comment.text}</p>

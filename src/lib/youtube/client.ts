@@ -32,6 +32,29 @@ const threadSchema = z.object({
   }),
 });
 
+const commentListSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      snippet: z.object({ textOriginal: z.string().optional(), textDisplay: z.string().optional() }),
+    }),
+  ),
+});
+
+export type YouTubeCommentText = { id: string; text: string | null };
+
+// The comments that still exist, with their current text. Missing ids were
+// deleted (or hidden). text is null when YouTube does not return the raw text.
+export function parseCommentList(json: unknown): YouTubeCommentText[] {
+  return commentListSchema.parse(json).items.map((c) => ({ id: c.id, text: c.snippet.textOriginal ?? null }));
+}
+
+export const COMMENTS_URL = "https://www.googleapis.com/youtube/v3/comments";
+
+export function commentListParams(ids: string[]): URLSearchParams {
+  return new URLSearchParams({ part: "snippet", id: ids.join(","), textFormat: "plainText" });
+}
+
 const threadPageSchema = z.object({
   nextPageToken: z.string().optional(),
   items: z.array(threadSchema),
@@ -54,6 +77,8 @@ export interface YouTubeChannelClient {
   getVideos(videoIds: string[]): Promise<YouTubeVideo[]>;
   // Comment threads on every video of the channel, newest first.
   listChannelCommentThreads(channelId: string, opts: { pageToken?: string; maxResults: number }): Promise<YouTubeThreadPage>;
+  // Up to 50 comments by id, 1 quota unit. Deleted ones are left out.
+  getComments(commentIds: string[]): Promise<YouTubeCommentText[]>;
 }
 
 // A YouTube API failure with Google's reason code (commentsDisabled, quotaExceeded...).
@@ -141,6 +166,11 @@ export function createYouTubeClient(apiKey: string, fetchImpl: typeof fetch = fe
       if (!ids.length) return [];
       const data = videoListSchema.parse(await get("videos", { part: "snippet", id: ids.join(","), maxResults: "50" }));
       return data.items.map((v) => ({ id: v.id, title: v.snippet.title, channelId: v.snippet.channelId, channelTitle: v.snippet.channelTitle ?? "" }));
+    },
+    async getComments(commentIds) {
+      const ids = [...new Set(commentIds)].slice(0, 50);
+      if (!ids.length) return [];
+      return parseCommentList(await get("comments", Object.fromEntries(commentListParams(ids))));
     },
     async listChannelCommentThreads(channelId, { pageToken, maxResults }) {
       const params: Record<string, string> = {

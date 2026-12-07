@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { OAuthError, accessTokenSource, type AccessTokenSource, type YouTubeConnection } from "@/lib/youtube/oauth";
 import type { PostingAdapter } from "./adapters";
-import { PostingError } from "./outcome";
+import { COMMENTS_URL, commentListParams, parseCommentList } from "@/lib/youtube/client";
+import { sameText } from "@/lib/youtube/changes";
+import { CommentEditedError, PostingError } from "./outcome";
 
 // Posts a reply with comments.insert (50 quota units): snippet.parentId is the
 // YouTube comment id, snippet.textOriginal the approved text.
@@ -43,6 +45,10 @@ export function createYouTubeAdapter(
         throw new PostingError("not_sent", err instanceof Error ? err.message : String(err));
       }
 
+      // Re-read the comment first (1 quota unit): never post under a comment
+      // that was deleted, or edited since the reply was approved.
+      await checkComment(target.commentExternalId, target.commentText, token, fetchImpl);
+
       // A network error or timeout here is thrown as is: the reply may have posted.
       const res = await fetchImpl(INSERT_URL, {
         method: "POST",
@@ -61,6 +67,23 @@ export function createYouTubeAdapter(
       throw await toPostingError(res);
     },
   };
+}
+
+async function checkComment(commentId: string, approvedFor: string, token: string, fetchImpl: typeof fetch) {
+  let res: Response;
+  try {
+    res = await fetchImpl(`${COMMENTS_URL}?${commentListParams([commentId])}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    // Nothing was posted yet.
+    throw new PostingError("not_sent", err instanceof Error ? err.message : String(err));
+  }
+  if (!res.ok) throw await toPostingError(res);
+  const [live] = parseCommentList(await res.json());
+  if (!live) throw new PostingError("gone", "commentNotFound");
+  if (live.text && !sameText(live.text, approvedFor)) throw new CommentEditedError(live.text.trim());
 }
 
 // Google's error to what the queue does next. 5xx is left ambiguous on purpose.

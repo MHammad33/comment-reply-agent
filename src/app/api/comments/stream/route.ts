@@ -67,7 +67,7 @@ export async function GET(req: Request) {
             // land in Mongo and the next poll sends them to the page.
             syncConnectedChannel({ now: new Date(), everyMs: CHANNEL_IMPORT_EVERY_MS })
               .then((s) => {
-                if (s.ran && s.inserted > 0) {
+                if (s.ran && s.inserted + s.edited > 0) {
                   // Draft them now rather than waiting for the job.
                   return draftPending({ maxComments: 20, maxMs: 50_000 });
                 }

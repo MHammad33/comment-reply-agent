@@ -18,7 +18,7 @@ export async function POST() {
       throw new AppError(409, sync.reason === "not_connected" ? "YouTube is not connected." : "YOUTUBE_API_KEY is not set on the server.");
     }
     if (sync.error) throw new AppError(502, sync.error);
-    if (sync.inserted > 0) {
+    if (sync.inserted + sync.edited > 0) {
       after(async () => {
         try {
           await draftPending({ maxComments: 20, maxMs: 50_000 });
@@ -27,6 +27,6 @@ export async function POST() {
         }
       });
     }
-    return { inserted: sync.inserted };
+    return { inserted: sync.inserted, edited: sync.edited, removed: sync.removed };
   });
 }

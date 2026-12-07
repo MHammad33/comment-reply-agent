@@ -32,6 +32,12 @@ const commentSchema = new Schema(
     errorKind: { type: String, enum: [...PROVIDER_ERROR_KINDS, null], default: null },
     // Failures in a row that count toward giving up (rate limits do not).
     failures: { type: Number, default: 0 },
+
+    // Changes on the platform after import (src/lib/youtube/changes.ts).
+    // removedAt: deleted there before anyone replied; the inbox hides it.
+    removedAt: { type: Date, default: null },
+    // editedAt: the author changed the text; it was drafted again.
+    editedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

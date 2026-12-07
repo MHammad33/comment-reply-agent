@@ -17,6 +17,8 @@ function channelClient(pages: YouTubeThread[][]) {
   let call = 0;
   return {
     getVideos: vi.fn(async (ids: string[]) => ids.map((id) => ({ id, title: `Video ${id}`, channelId: CHANNEL, channelTitle: "Owner" }))),
+    // Every comment still there, text unknown: no edits or deletions by default.
+    getComments: vi.fn(async (ids: string[]) => ids.map((id) => ({ id, text: null as string | null }))),
     listChannelCommentThreads: vi.fn(async () => {
       const items = pages[Math.min(call, pages.length - 1)];
       call += 1;

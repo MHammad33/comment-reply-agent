@@ -4,6 +4,7 @@ import { ChannelConnection } from "@/models";
 import { createYouTubeClient, type YouTubeChannelClient } from "./client";
 import { importChannelComments } from "./import";
 import { recordChannelImport } from "./connection";
+import { refreshOpenComments } from "./changes";
 
 // Newest comments per channel import. Re-imports stop at the first known page.
 const CHANNEL_IMPORT_MAX = 200;
@@ -14,7 +15,7 @@ export const CHANNEL_IMPORT_EVERY_MS = 60_000;
 
 export type ChannelSync =
   | { ran: false; reason: "not_connected" | "not_due" | "no_api_key" }
-  | { ran: true; channelId: string; inserted: number; error: string | null };
+  | { ran: true; channelId: string; inserted: number; removed: number; edited: number; error: string | null };
 
 export function channelClientFromEnv(): YouTubeChannelClient | null {
   const key = process.env.YOUTUBE_API_KEY?.trim();
@@ -50,11 +51,13 @@ export async function syncConnectedChannel(opts: {
 
   try {
     const r = await importChannelComments(client, saved.channelId, { max: CHANNEL_IMPORT_MAX });
+    // Then catch edits and deletions on comments still waiting for a decision.
+    const changes = await refreshOpenComments(client, opts.now);
     await recordChannelImport({ at: opts.now, inserted: r.inserted, error: null });
-    return { ran: true, channelId: saved.channelId, inserted: r.inserted, error: null };
+    return { ran: true, channelId: saved.channelId, inserted: r.inserted, removed: changes.removed, edited: changes.edited, error: null };
   } catch (err) {
     const error = errInfo(err).message;
     await recordChannelImport({ at: opts.now, inserted: 0, error });
-    return { ran: true, channelId: saved.channelId, inserted: 0, error };
+    return { ran: true, channelId: saved.channelId, inserted: 0, removed: 0, edited: 0, error };
   }
 }

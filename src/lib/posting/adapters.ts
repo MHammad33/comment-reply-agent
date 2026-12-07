@@ -12,6 +12,8 @@ export type PostTarget = {
   commentId: string;
   // The platform's own id for the comment being answered.
   commentExternalId: string;
+  // The comment text the reply was approved for, to catch an edit before posting.
+  commentText: string;
   text: string;
 };
 
