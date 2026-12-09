@@ -13,7 +13,7 @@ Issue: #1. Branch: `feat/1-day1-foundation`. Design: `docs/day-1-foundation/desi
 - Seed script (`npm run seed`): one fake brand (Brewline), 3 posts, 32 handwritten comments, about 8 for each future label.
 - Home page lists all comments with author, text, post, platform, status and time.
 - `.env.example` committed, `.env*` ignored.
-- Started `docs/DECISIONS.md` (decision log) and `docs/INTERVIEW_PREP.md`.
+- Started `docs/DECISIONS.md` (decision log).
 
 ### Decisions and why
 - MongoDB: comment shapes differ by platform, and most reads are one whole comment. See D-001.
