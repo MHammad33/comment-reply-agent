@@ -75,6 +75,23 @@ Each one has its full reasoning in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **YouTube login is an owner script, not a button.** A public "Connect YouTube" button with no accounts would let any visitor connect a channel.
 - **Vercel instead of Cloud Run.** Google Cloud asked for a US$30 prepayment before billing would start. The Docker image and the Cloud Run steps are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
+## How I built it
+
+Built in 5 days (Dec 3 to 7) with Claude Code. The AI writes most of the code. I design each step, check the result against real data, and decide what ships.
+
+Each day followed the same loop:
+1. **Design first.** A written design doc with a "done when" line. See `docs/day-1-foundation/design.md` to `docs/day-6-posting-report/`.
+2. **One issue, one branch, one PR.** 21 merged PRs, from #3 (foundation) to #29 (walkthrough fixes).
+3. **Real data, not just tests.** Every day ended with a run against real comments or a real YouTube video.
+4. **A second AI checks the first.** A separate AI review agent reviewed the work before merge. On Day 3 it found 6 issues, and all 6 were fixed before merging.
+
+### Where it went wrong, and how I caught it
+- **The reply model invented facts.** In one run, 6 of 25 drafts made up product facts, including a refund promise the brand forbids. A better prompt did not fix it. So nothing posts without human approval, replies only use facts from the brand's Settings, and risky claims get flagged.
+- **A silent import bug.** Re-importing a YouTube video reset the timestamp on every stored comment. Tests did not catch it; a real YouTube check did. I wrote a test that failed first, then fixed it. After the fix, all 54 comments kept their timestamps.
+- **Rate-limit waits were timed wrong.** Groq said "try again in 1 s" after about 7 s of SDK retries, so the saved wait had already expired. Found in a real run and fixed.
+
+Full day-by-day notes: [BUILD_LOG.md](BUILD_LOG.md)
+
 ## Run it locally
 
 You need Node 24 and Docker.
